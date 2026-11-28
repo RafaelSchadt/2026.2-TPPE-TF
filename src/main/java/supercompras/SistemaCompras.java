@@ -1,6 +1,7 @@
 package supercompras;
-import java.math.RoundingMode;
 import java.math.BigDecimal;
+import java.math.MathContext;
+import java.math.RoundingMode;
 import java.util.*;
 
 /**
@@ -101,10 +102,12 @@ public class SistemaCompras {
             String protocolo,
             Map<String, BigDecimal> precos,
             BigDecimal freteLote) {
-        double totalLote = 0;
+        BigDecimal totalLote = BigDecimal.ZERO;
+        BigDecimal fretePorComprador = listas.isEmpty()
+                    ? BigDecimal.ZERO
+                    : freteLote.divide(BigDecimal.valueOf(listas.size()), MathContext.DECIMAL128);
         List<Pedido> pedidos = new ArrayList<>();
         for (Map.Entry<String, Map<String, Integer>> entrada : listas.entrySet()) {
-            double fretePorComprador = freteLote.doubleValue() / listas.size();
             Pedido pedido = montarPedido(
                     entrada.getKey(),
                     entrada.getValue(),
@@ -112,14 +115,14 @@ public class SistemaCompras {
                     protocolo,
                     precos,
                     fretePorComprador);
-            totalLote += pedido.getSubtotal().doubleValue() + fretePorComprador;
+            totalLote = totalLote.add(pedido.getSubtotal()).add(fretePorComprador);
             pedidos.add(pedido);
             repo.salvar(pedido);
         }
         return new ResultadoRodada(
                 mercadoVencedor,
                 protocolo,
-                BigDecimal.valueOf(Math.round(totalLote * 100) / 100.0),
+                arredondar(totalLote),
                 pedidos);
     }
 
@@ -133,7 +136,7 @@ public class SistemaCompras {
             String mercadoVencedor,
             String protocolo,
             Map<String, BigDecimal> precos,
-            double fretePorComprador) {
+            BigDecimal fretePorComprador){
         Pedido pedido = new Pedido();
         pedido.setId(protocolo + "-" + compradorId);
         pedido.setCompradorId(compradorId);
@@ -149,8 +152,8 @@ public class SistemaCompras {
         }
         pedido.setValoresPorSku(valores);
         pedido.setSubtotal(subtotal);
-        pedido.setFrete(BigDecimal.valueOf(Math.round(fretePorComprador * 100) / 100.0));
-        pedido.setTotal(arredondar(subtotal.add(BigDecimal.valueOf(fretePorComprador))));
+        pedido.setFrete(arredondar(fretePorComprador));
+        pedido.setTotal(arredondar(subtotal.add(fretePorComprador)));
         return pedido;
     }
 
