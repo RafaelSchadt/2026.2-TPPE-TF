@@ -1,5 +1,5 @@
 package supercompras;
-
+import java.math.RoundingMode;
 import java.math.BigDecimal;
 import java.util.*;
 
@@ -123,6 +123,10 @@ public class SistemaCompras {
                 pedidos);
     }
 
+    private static BigDecimal arredondar(BigDecimal valor) {
+        return valor.setScale(2, RoundingMode.HALF_UP);
+    }
+
     private Pedido montarPedido(
             String compradorId,
             Map<String, Integer> itens,
@@ -136,18 +140,17 @@ public class SistemaCompras {
         pedido.setMercado(mercadoVencedor);
         pedido.setProtocolo(protocolo);
         pedido.setItens(itens);
-        double subtotal = 0;
+        BigDecimal subtotal = BigDecimal.ZERO;
         Map<String, BigDecimal> valores = new HashMap<>();
         for (Map.Entry<String, Integer> item : itens.entrySet()) {
-            double valor = precos.get(item.getKey()).doubleValue() * item.getValue();
-            valor = Math.round(valor * 100) / 100.0;
-            valores.put(item.getKey(), BigDecimal.valueOf(valor));
-            subtotal += valor;
+            BigDecimal valor = arredondar(precos.get(item.getKey()).multiply(BigDecimal.valueOf(item.getValue())));
+            valores.put(item.getKey(), valor);
+            subtotal = subtotal.add(valor);
         }
         pedido.setValoresPorSku(valores);
-        pedido.setSubtotal(BigDecimal.valueOf(subtotal));
+        pedido.setSubtotal(subtotal);
         pedido.setFrete(BigDecimal.valueOf(Math.round(fretePorComprador * 100) / 100.0));
-        pedido.setTotal(BigDecimal.valueOf(Math.round((subtotal + fretePorComprador) * 100) / 100.0));
+        pedido.setTotal(arredondar(subtotal.add(BigDecimal.valueOf(fretePorComprador))));
         return pedido;
     }
 
