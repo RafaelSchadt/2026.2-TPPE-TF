@@ -29,34 +29,9 @@ public class SistemaCompras {
     // fecha a rodada: cota, compra e divide
     public ResultadoRodada fecharRodada() {
         Map<String, Integer> lote = consolidarLote();
-        // pede cotacao pra todo mundo
-        Mercado vencedor = null;
-        double melhorTotal = 999999999;
-        Map<String, BigDecimal> melhorPrecos = null;
-        for (Mercado m : mercados) {
-            double total = 0;
-            Map<String, BigDecimal> precos = null;
-            try {
-                precos = m.cotarPrecosUnitarios(lote);
-                for (String sku : lote.keySet()) {
-                    BigDecimal p = precos.get(sku);
-                    if (p == null) {
-                        total += 0;
-                    } else {
-                        total += p.doubleValue() * lote.get(sku);
-                    }
-                }
-                // frete a gente soma depois
-            } catch (Throwable t) {
-                System.out.println("erro no mercado " + m.nome());
-                continue;
-            }
-            if (total < melhorTotal) {
-                melhorTotal = total;
-                vencedor = m;
-                melhorPrecos = precos;
-            }
-        }
+        CotacaoSelecionada cotacao = cotarMelhorMercado(lote);
+        Mercado vencedor = cotacao.mercado();
+        Map<String, BigDecimal> melhorPrecos = cotacao.precos();
         // compra
         String protocolo = null;
         try {
@@ -115,5 +90,37 @@ public class SistemaCompras {
             }
         }
         return lote;
+    }
+
+    private CotacaoSelecionada cotarMelhorMercado(Map<String, Integer> lote) {
+        Mercado vencedor = null;
+        double melhorTotal = 999999999;
+        Map<String, BigDecimal> melhorPrecos = null;
+        for (Mercado m : mercados) {
+            double total = 0;
+            Map<String, BigDecimal> precos;
+            try {
+                precos = m.cotarPrecosUnitarios(lote);
+                for (String sku : lote.keySet()) {
+                    BigDecimal p = precos.get(sku);
+                    if (p != null) {
+                        total += p.doubleValue() * lote.get(sku);
+                    }
+                }
+                // frete a gente soma depois
+            } catch (Throwable t) {
+                System.out.println("erro no mercado " + m.nome());
+                continue;
+            }
+            if (total < melhorTotal) {
+                melhorTotal = total;
+                vencedor = m;
+                melhorPrecos = precos;
+            }
+        }
+        return new CotacaoSelecionada(vencedor, melhorPrecos);
+    }
+
+    private record CotacaoSelecionada(Mercado mercado, Map<String, BigDecimal> precos) {
     }
 }
