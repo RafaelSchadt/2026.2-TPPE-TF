@@ -35,41 +35,9 @@ public class SistemaCompras {
         String protocolo = efetuarCompra(vencedor, lote, melhorPrecos);
         String mercadoVencedor = vencedor.nome();
         BigDecimal freteLote = obterFrete(vencedor, lote);
-        double totalLote = 0;
-        List<Pedido> pedidos = new ArrayList<>();
-        // divide entre os compradores
-        for (String c : listas.keySet()) {
-            Map<String, Integer> l = listas.get(c);
-            Pedido p = new Pedido();
-            p.setId(protocolo + "-" + c);
-            p.setCompradorId(c);
-            p.setMercado(mercadoVencedor);
-            p.setProtocolo(protocolo);
-            p.setItens(l);
-            double sub = 0;
-            Map<String, BigDecimal> valores = new HashMap<>();
-            for (String sku : l.keySet()) {
-                double v = melhorPrecos.get(sku).doubleValue() * l.get(sku);
-                v = Math.round(v * 100) / 100.0;
-                valores.put(sku, BigDecimal.valueOf(v));
-                sub += v;
-            }
-            p.setValoresPorSku(valores);
-            p.setSubtotal(BigDecimal.valueOf(sub));
-            double f = freteLote.doubleValue() / listas.size();
-            p.setFrete(BigDecimal.valueOf(Math.round(f * 100) / 100.0));
-            p.setTotal(BigDecimal.valueOf(Math.round((sub + f) * 100) / 100.0));
-            totalLote += sub + f;
-            pedidos.add(p);
-            repo.salvar(p);
-        }
-        ResultadoRodada r = new ResultadoRodada(
-                mercadoVencedor,
-                protocolo,
-                BigDecimal.valueOf(Math.round(totalLote * 100) / 100.0),
-                pedidos);
+        ResultadoRodada resultado = gerarESalvarPedidos(mercadoVencedor, protocolo, melhorPrecos, freteLote);
         listas.clear();
-        return r;
+        return resultado;
     }
 
     private Map<String, Integer> consolidarLote() {
@@ -126,6 +94,61 @@ public class SistemaCompras {
         } catch (Exception e) {
             return null;
         }
+    }
+
+    private ResultadoRodada gerarESalvarPedidos(
+            String mercadoVencedor,
+            String protocolo,
+            Map<String, BigDecimal> precos,
+            BigDecimal freteLote) {
+        double totalLote = 0;
+        List<Pedido> pedidos = new ArrayList<>();
+        for (Map.Entry<String, Map<String, Integer>> entrada : listas.entrySet()) {
+            double fretePorComprador = freteLote.doubleValue() / listas.size();
+            Pedido pedido = montarPedido(
+                    entrada.getKey(),
+                    entrada.getValue(),
+                    mercadoVencedor,
+                    protocolo,
+                    precos,
+                    fretePorComprador);
+            totalLote += pedido.getSubtotal().doubleValue() + fretePorComprador;
+            pedidos.add(pedido);
+            repo.salvar(pedido);
+        }
+        return new ResultadoRodada(
+                mercadoVencedor,
+                protocolo,
+                BigDecimal.valueOf(Math.round(totalLote * 100) / 100.0),
+                pedidos);
+    }
+
+    private Pedido montarPedido(
+            String compradorId,
+            Map<String, Integer> itens,
+            String mercadoVencedor,
+            String protocolo,
+            Map<String, BigDecimal> precos,
+            double fretePorComprador) {
+        Pedido pedido = new Pedido();
+        pedido.setId(protocolo + "-" + compradorId);
+        pedido.setCompradorId(compradorId);
+        pedido.setMercado(mercadoVencedor);
+        pedido.setProtocolo(protocolo);
+        pedido.setItens(itens);
+        double subtotal = 0;
+        Map<String, BigDecimal> valores = new HashMap<>();
+        for (Map.Entry<String, Integer> item : itens.entrySet()) {
+            double valor = precos.get(item.getKey()).doubleValue() * item.getValue();
+            valor = Math.round(valor * 100) / 100.0;
+            valores.put(item.getKey(), BigDecimal.valueOf(valor));
+            subtotal += valor;
+        }
+        pedido.setValoresPorSku(valores);
+        pedido.setSubtotal(BigDecimal.valueOf(subtotal));
+        pedido.setFrete(BigDecimal.valueOf(Math.round(fretePorComprador * 100) / 100.0));
+        pedido.setTotal(BigDecimal.valueOf(Math.round((subtotal + fretePorComprador) * 100) / 100.0));
+        return pedido;
     }
 
     private record CotacaoSelecionada(Mercado mercado, Map<String, BigDecimal> precos) {
