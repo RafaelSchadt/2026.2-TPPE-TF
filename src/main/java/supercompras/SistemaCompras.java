@@ -11,7 +11,6 @@ public class SistemaCompras {
     public List<Mercado> mercados;
     public PedidoRepositorio repo;
     public Map<String, Map<String, Integer>> listas = new LinkedHashMap<>();
-    static int contador = 0;
 
     public SistemaCompras(List<Mercado> mercados, PedidoRepositorio repo) {
         this.mercados = mercados;
@@ -29,7 +28,6 @@ public class SistemaCompras {
 
     // fecha a rodada: cota, compra e divide
     public ResultadoRodada fecharRodada() {
-        contador++;
         // junta todas as listas
         Map<String, Integer> lote = new TreeMap<>();
         for (String c : listas.keySet()) {
