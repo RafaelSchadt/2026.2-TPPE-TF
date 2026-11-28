@@ -9,6 +9,9 @@ import java.util.*;
  * (código legado: funciona "na maioria dos casos")
  */
 public class SistemaCompras {
+    private static final int CASAS_DECIMAIS = 2;
+    private static final MathContext PRECISAO_DIVISAO = MathContext.DECIMAL128;
+    private static final RoundingMode MODO_ARREDONDAMENTO = RoundingMode.HALF_UP;
     private final List<Mercado> mercados;
     private final PedidoRepositorio repo;
     private final Map<String, Map<String, Integer>> listas = new LinkedHashMap<>();
@@ -16,6 +19,10 @@ public class SistemaCompras {
     public SistemaCompras(List<Mercado> mercados, PedidoRepositorio repo) {
         this.mercados = mercados;
         this.repo = repo;
+    }
+
+    private static BigDecimal arredondar(BigDecimal valor) {
+        return valor.setScale(CASAS_DECIMAIS, MODO_ARREDONDAMENTO);
     }
 
     // recebe a lista de um comprador
@@ -105,7 +112,7 @@ public class SistemaCompras {
         BigDecimal totalLote = BigDecimal.ZERO;
         BigDecimal fretePorComprador = listas.isEmpty()
                     ? BigDecimal.ZERO
-                    : freteLote.divide(BigDecimal.valueOf(listas.size()), MathContext.DECIMAL128);
+                    : freteLote.divide(BigDecimal.valueOf(listas.size()), PRECISAO_DIVISAO);
         List<Pedido> pedidos = new ArrayList<>();
         for (Map.Entry<String, Map<String, Integer>> entrada : listas.entrySet()) {
             Pedido pedido = montarPedido(
@@ -124,10 +131,6 @@ public class SistemaCompras {
                 protocolo,
                 arredondar(totalLote),
                 pedidos);
-    }
-
-    private static BigDecimal arredondar(BigDecimal valor) {
-        return valor.setScale(2, RoundingMode.HALF_UP);
     }
 
     private Pedido montarPedido(
