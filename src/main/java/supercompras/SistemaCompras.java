@@ -32,19 +32,9 @@ public class SistemaCompras {
         CotacaoSelecionada cotacao = cotarMelhorMercado(lote);
         Mercado vencedor = cotacao.mercado();
         Map<String, BigDecimal> melhorPrecos = cotacao.precos();
-        // compra
-        String protocolo = null;
-        try {
-            protocolo = vencedor.comprar(lote, melhorPrecos);
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
+        String protocolo = efetuarCompra(vencedor, lote, melhorPrecos);
         String mercadoVencedor = vencedor.nome();
-        BigDecimal freteLote = null;
-        try {
-            freteLote = vencedor.frete(lote);
-        } catch (Exception e) {
-        }
+        BigDecimal freteLote = obterFrete(vencedor, lote);
         double totalLote = 0;
         List<Pedido> pedidos = new ArrayList<>();
         // divide entre os compradores
@@ -119,6 +109,23 @@ public class SistemaCompras {
             }
         }
         return new CotacaoSelecionada(vencedor, melhorPrecos);
+    }
+
+    private String efetuarCompra(Mercado vencedor, Map<String, Integer> lote, Map<String, BigDecimal> precos) {
+        try {
+            return vencedor.comprar(lote, precos);
+        } catch (Exception e) {
+            e.printStackTrace();
+            return null;
+        }
+    }
+
+    private BigDecimal obterFrete(Mercado vencedor, Map<String, Integer> lote) {
+        try {
+            return vencedor.frete(lote);
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     private record CotacaoSelecionada(Mercado mercado, Map<String, BigDecimal> precos) {
