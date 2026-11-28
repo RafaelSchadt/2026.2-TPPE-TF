@@ -60,7 +60,7 @@ public class SistemaCompras {
 
     private CotacaoSelecionada cotarMelhorMercado(Map<String, Integer> lote) {
         Mercado vencedor = null;
-        BigDecimal melhorTotal = new BigDecimal ("999999999");
+        BigDecimal melhorTotal = null;
         Map<String, BigDecimal> melhorPrecos = null;
         for (Mercado m : mercados) {
             BigDecimal total = BigDecimal.ZERO;
@@ -78,7 +78,7 @@ public class SistemaCompras {
                 System.out.println("erro no mercado " + m.nome());
                 continue;
             }
-            if (total.compareTo(melhorTotal) < 0){
+            if (melhorTotal == null || total.compareTo(melhorTotal) < 0) {
                 melhorTotal = total;
                 vencedor = m;
                 melhorPrecos = precos;
