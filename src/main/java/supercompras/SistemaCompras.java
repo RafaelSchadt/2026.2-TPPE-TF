@@ -21,10 +21,6 @@ public class SistemaCompras {
         this.repo = repo;
     }
 
-    private static BigDecimal arredondar(BigDecimal valor) {
-        return valor.setScale(CASAS_DECIMAIS, MODO_ARREDONDAMENTO);
-    }
-
     // recebe a lista de um comprador
     public void receberLista(String compradorId, Map<String, Integer> itens) {
         System.out.println("Recebendo lista de " + compradorId + " com itens " + itens);
@@ -46,6 +42,10 @@ public class SistemaCompras {
         ResultadoRodada resultado = gerarESalvarPedidos(mercadoVencedor, protocolo, melhorPrecos, freteLote);
         listas.clear();
         return resultado;
+    }
+
+    private static BigDecimal arredondar(BigDecimal valor) {
+        return valor.setScale(CASAS_DECIMAIS, MODO_ARREDONDAMENTO);
     }
 
     private Map<String, Integer> consolidarLote() {
@@ -139,7 +139,7 @@ public class SistemaCompras {
             String mercadoVencedor,
             String protocolo,
             Map<String, BigDecimal> precos,
-            BigDecimal fretePorComprador){
+            BigDecimal fretePorComprador) {
         Pedido pedido = new Pedido();
         pedido.setId(protocolo + "-" + compradorId);
         pedido.setCompradorId(compradorId);
