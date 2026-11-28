@@ -8,9 +8,9 @@ import java.util.*;
  * (código legado: funciona "na maioria dos casos")
  */
 public class SistemaCompras {
-    public List<Mercado> mercados;
-    public PedidoRepositorio repo;
-    public Map<String, Map<String, Integer>> listas = new LinkedHashMap<>();
+    private final List<Mercado> mercados;
+    private final PedidoRepositorio repo;
+    private final Map<String, Map<String, Integer>> listas = new LinkedHashMap<>();
 
     public SistemaCompras(List<Mercado> mercados, PedidoRepositorio repo) {
         this.mercados = mercados;
@@ -75,22 +75,21 @@ public class SistemaCompras {
         } catch (Exception e) {
             e.printStackTrace();
         }
-        ResultadoRodada r = new ResultadoRodada();
-        r.mercadoVencedor = vencedor.nome();
-        r.protocolo = protocolo;
+        String mercadoVencedor = vencedor.nome();
         BigDecimal freteLote = null;
         try {
             freteLote = vencedor.frete(lote);
         } catch (Exception e) {
         }
         double totalLote = 0;
+        List<Pedido> pedidos = new ArrayList<>();
         // divide entre os compradores
         for (String c : listas.keySet()) {
             Map<String, Integer> l = listas.get(c);
             Pedido p = new Pedido();
             p.setId(protocolo + "-" + c);
             p.setCompradorId(c);
-            p.setMercado(vencedor.nome());
+            p.setMercado(mercadoVencedor);
             p.setProtocolo(protocolo);
             p.setItens(l);
             double sub = 0;
@@ -107,10 +106,14 @@ public class SistemaCompras {
             p.setFrete(BigDecimal.valueOf(Math.round(f * 100) / 100.0));
             p.setTotal(BigDecimal.valueOf(Math.round((sub + f) * 100) / 100.0));
             totalLote += sub + f;
-            r.pedidos.add(p);
+            pedidos.add(p);
             repo.salvar(p);
         }
-        r.totalLote = BigDecimal.valueOf(Math.round(totalLote * 100) / 100.0);
+        ResultadoRodada r = new ResultadoRodada(
+                mercadoVencedor,
+                protocolo,
+                BigDecimal.valueOf(Math.round(totalLote * 100) / 100.0),
+                pedidos);
         listas.clear();
         return r;
     }
