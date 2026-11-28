@@ -52,17 +52,17 @@ public class SistemaCompras {
 
     private CotacaoSelecionada cotarMelhorMercado(Map<String, Integer> lote) {
         Mercado vencedor = null;
-        double melhorTotal = 999999999;
+        BigDecimal melhorTotal = new BigDecimal ("999999999");
         Map<String, BigDecimal> melhorPrecos = null;
         for (Mercado m : mercados) {
-            double total = 0;
+            BigDecimal total = BigDecimal.ZERO;
             Map<String, BigDecimal> precos;
             try {
                 precos = m.cotarPrecosUnitarios(lote);
                 for (String sku : lote.keySet()) {
                     BigDecimal p = precos.get(sku);
                     if (p != null) {
-                        total += p.doubleValue() * lote.get(sku);
+                        total = total.add(p.multiply(BigDecimal.valueOf(lote.get(sku))));
                     }
                 }
                 // frete a gente soma depois
@@ -70,7 +70,7 @@ public class SistemaCompras {
                 System.out.println("erro no mercado " + m.nome());
                 continue;
             }
-            if (total < melhorTotal) {
+            if (total.compareTo(melhorTotal) < 0){
                 melhorTotal = total;
                 vencedor = m;
                 melhorPrecos = precos;
