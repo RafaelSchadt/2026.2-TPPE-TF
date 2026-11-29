@@ -9,7 +9,10 @@ import java.util.regex.Pattern;
  */
 final class CompradorId implements Comparable<CompradorId> {
 
-    private static final Pattern PADRAO = Pattern.compile("[a-z0-9][a-z0-9_.-]{2,29}");
+    private static final int TAMANHO_MINIMO = 3;
+    private static final int TAMANHO_MAXIMO = 30;
+    private static final Pattern PADRAO = Pattern.compile(
+            "[a-z0-9][a-z0-9_.-]{" + (TAMANHO_MINIMO - 1) + "," + (TAMANHO_MAXIMO - 1) + "}");
     private static final String MENSAGEM_INVALIDO = "Identificador de comprador invalido";
 
     private final String valor;
@@ -27,7 +30,13 @@ final class CompradorId implements Comparable<CompradorId> {
     }
 
     static boolean ehValido(String valor) {
-        return valor != null && PADRAO.matcher(valor).matches();
+        return temTamanhoValido(valor) && PADRAO.matcher(valor).matches();
+    }
+
+    private static boolean temTamanhoValido(String valor) {
+        return valor != null
+                && valor.length() >= TAMANHO_MINIMO
+                && valor.length() <= TAMANHO_MAXIMO;
     }
 
     String valor() {
