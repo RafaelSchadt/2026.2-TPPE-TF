@@ -6,7 +6,21 @@
 
 ## 1. Visão geral da arquitetura
 
-_Em até 10 linhas: antes (o legado) e depois (suas classes e responsabilidades). Um diagrama simples é bem-vindo._
+<!-- _Em até 10 linhas: antes (o legado) e depois (suas classes e responsabilidades). Um diagrama simples é bem-vindo._ -->
+
+## 1. Visão geral da arquitetura
+
+### 1. Antes (legado): 
+
+O sistema era quase todo aglutinado em uma única classe chamada `SistemaCompras`, que por sua vez fazia todas as operações com um único método gigante chamado `fecharRodada()`. Com ele a classe agrupava as listas, cotava os mercados, escolhia o vencedor, comprava, dividia e salvava. Ela usava `double` para dinheiro, campos públicos, estado estático (`contador`) e `null` como sinal. Também não validava nenhuma entrada e engolia exceções com `catch (Throwable)`. Já `PedidoRepositorioJdbc` concatenava dados no SQL (injeção de SQL) e deixava `Statement` e `ResultSet` abertos. Por fim, `Pedido` e `ResultadoRodada` eram mutáveis e entregavam suas coleções internas direto para quem chamava.
+
+<div align="center">
+
+<img src="assets/diagrama-legado.png" alt="Diagrama do sistema legado" width="800">
+
+<div align="center"> Figura 1 </div>
+
+</div>
 
 ## 2. Code smells e refatorações
 
