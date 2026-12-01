@@ -114,10 +114,7 @@ public class SistemaCompras {
             BigDecimal freteArredondado) {
         BigDecimal total = BigDecimal.ZERO;
         for (Map.Entry<String, Integer> item : lote.entrySet()) {
-            BigDecimal valorLinha = precos.get(item.getKey())
-                    .multiply(BigDecimal.valueOf(item.getValue()))
-                    .setScale(CASAS_DECIMAIS, RoundingMode.HALF_EVEN);
-            total = total.add(valorLinha);
+            total = total.add(valorDaLinha(precos.get(item.getKey()), item.getValue()));
         }
         total = total.add(freteArredondado);
         assert total.scale() == CASAS_DECIMAIS : "Total do mercado deve ter escala 2";
@@ -157,8 +154,8 @@ public class SistemaCompras {
 
         for (Map.Entry<String, Integer> linha : lote.entrySet()) {
             String sku = linha.getKey();
-            BigInteger centavosDaLinha = emCentavos(vencedora.precosUnitarios().get(sku)
-                    .multiply(BigDecimal.valueOf(linha.getValue())));
+            BigInteger centavosDaLinha = emCentavos(
+                    valorDaLinha(vencedora.precosUnitarios().get(sku), linha.getValue()));
             Map<String, BigInteger> quantidades = new HashMap<>();
             for (Map.Entry<String, Map<String, Integer>> lista : listas.entrySet()) {
                 Integer quantidade = lista.getValue().get(sku);
@@ -193,8 +190,13 @@ public class SistemaCompras {
         return new ResultadoRodada(mercadoVencedor, protocolo, vencedora.total(), pedidos);
     }
 
+    // usado no total (RN-05) e no rateio (RN-07); se divergirem, a soma exata da RN-07 quebra
+    private static BigDecimal valorDaLinha(BigDecimal preco, int quantidade) {
+        return preco.multiply(BigDecimal.valueOf(quantidade)).setScale(CASAS_DECIMAIS, RoundingMode.HALF_EVEN);
+    }
+
     private static BigInteger emCentavos(BigDecimal valor) {
-        return valor.setScale(CASAS_DECIMAIS, RoundingMode.HALF_EVEN).unscaledValue();
+        return valor.setScale(CASAS_DECIMAIS).unscaledValue();
     }
 
     private static BigDecimal emReais(BigInteger centavos) {
