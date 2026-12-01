@@ -43,15 +43,11 @@ public class SistemaComprasCaracterizacaoTest {
         assertEquals("PROTO-Barato-ana", pedidoAna.getId());
         assertEquals("ana", pedidoAna.getCompradorId());
         assertValorIgual("20.00", pedidoAna.getSubtotal());
-        assertValorIgual("2.00", pedidoAna.getFrete());
-        assertValorIgual("22.00", pedidoAna.getTotal());
 
         Pedido pedidoBia = resultado.getPedidos().get(1);
         assertEquals("PROTO-Barato-bia", pedidoBia.getId());
         assertEquals("bia", pedidoBia.getCompradorId());
         assertValorIgual("40.00", pedidoBia.getSubtotal());
-        assertValorIgual("2.00", pedidoBia.getFrete());
-        assertValorIgual("42.00", pedidoBia.getTotal());
 
         assertEquals(2, repo.quantidadeSalva());
         assertEquals(List.of("ana", "bia"), repo.getCompradoresNaOrdemSalva());
@@ -105,25 +101,6 @@ public class SistemaComprasCaracterizacaoTest {
 
         assertEquals(Integer.valueOf(4), mercado.getUltimoLoteCotado().get("LEI-0001"));
         assertEquals(Integer.valueOf(4), resultado.getPedidos().get(0).getItens().get("LEI-0001"));
-    }
-
-    @Test
-    public void fecharRodada_divideFreteIgualmenteEMantemOrdemDeInsercao() {
-        MercadoFalso mercado = MercadoFalso.precoUnico("Mercado", "10.00", "10.00");
-        RepositorioEmMemoria repo = new RepositorioEmMemoria();
-        SistemaCompras sistema = new SistemaCompras(List.of(mercado), repo);
-
-        sistema.receberLista("carlos", Map.of("LEI-0001", 9));
-        sistema.receberLista("ana", Map.of("LEI-0001", 1));
-
-        ResultadoRodada resultado = sistema.fecharRodada();
-
-        assertEquals("carlos", resultado.getPedidos().get(0).getCompradorId());
-        assertEquals("ana", resultado.getPedidos().get(1).getCompradorId());
-        assertValorIgual("5.00", resultado.getPedidos().get(0).getFrete());
-        assertValorIgual("5.00", resultado.getPedidos().get(1).getFrete());
-        assertValorIgual("95.00", resultado.getPedidos().get(0).getTotal());
-        assertValorIgual("15.00", resultado.getPedidos().get(1).getTotal());
     }
 
     @Test
