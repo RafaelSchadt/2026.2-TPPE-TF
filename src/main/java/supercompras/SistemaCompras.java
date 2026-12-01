@@ -1,15 +1,12 @@
 package supercompras;
 import java.math.BigDecimal;
 import java.math.BigInteger;
-import java.math.MathContext;
 import java.math.RoundingMode;
 import java.util.*;
 
 // Orquestra o recebimento de listas, cotação, compra com fail-over e geração de pedidos.
 public class SistemaCompras {
     private static final int CASAS_DECIMAIS = 2;
-    private static final MathContext PRECISAO_DIVISAO = MathContext.DECIMAL128;
-    private static final RoundingMode MODO_ARREDONDAMENTO = RoundingMode.HALF_UP;
     private static final BigDecimal PRECO_MINIMO_VALIDO = new BigDecimal("0.01");
     private final List<Mercado> mercados;
     private final PedidoRepositorio repo;
@@ -41,10 +38,6 @@ public class SistemaCompras {
         ResultadoRodada resultado = gerarESalvarPedidos(lote, compra.cotacao(), compra.protocolo());
         listas.clear();
         return resultado;
-    }
-
-    private static BigDecimal arredondar(BigDecimal valor) {
-        return valor.setScale(CASAS_DECIMAIS, MODO_ARREDONDAMENTO);
     }
 
     private Map<String, Integer> consolidarLote() {
@@ -173,14 +166,14 @@ public class SistemaCompras {
                     quantidades.put(lista.getKey(), BigInteger.valueOf(quantidade));
                 }
             }
-            Map<String, BigInteger> partes = repartir(centavosDaLinha, quantidades);
+            Map<String, BigInteger> partes = Rateio.repartir(centavosDaLinha, quantidades);
             for (Map.Entry<String, BigInteger> parte : partes.entrySet()) {
                 valoresPorComprador.get(parte.getKey()).put(sku, parte.getValue());
                 subtotais.merge(parte.getKey(), parte.getValue(), BigInteger::add);
             }
         }
 
-        Map<String, BigInteger> fretes = repartir(emCentavos(vencedora.freteArredondado()), subtotais);
+        Map<String, BigInteger> fretes = Rateio.repartir(emCentavos(vencedora.freteArredondado()), subtotais);
 
         List<Pedido> pedidos = new ArrayList<>();
         for (Map.Entry<String, Map<String, Integer>> entrada : listas.entrySet()) {
@@ -206,38 +199,6 @@ public class SistemaCompras {
 
     private static BigDecimal emReais(BigInteger centavos) {
         return new BigDecimal(centavos, CASAS_DECIMAIS);
-    }
-
-    // RN-07. BigInteger porque centavos x peso passa do limite de long com preço alto.
-    private static Map<String, BigInteger> repartir(BigInteger centavos, Map<String, BigInteger> pesos) {
-        Map<String, BigInteger> partes = new TreeMap<>();
-        if (pesos.isEmpty()) {
-            return partes;
-        }
-        BigInteger somaDosPesos = BigInteger.ZERO;
-        for (BigInteger peso : pesos.values()) {
-            somaDosPesos = somaDosPesos.add(peso);
-        }
-        Map<String, BigInteger> restos = new HashMap<>();
-        BigInteger distribuido = BigInteger.ZERO;
-        for (Map.Entry<String, BigInteger> peso : pesos.entrySet()) {
-            BigInteger[] divisao = centavos.multiply(peso.getValue()).divideAndRemainder(somaDosPesos);
-            partes.put(peso.getKey(), divisao[0]);
-            restos.put(peso.getKey(), divisao[1]);
-            distribuido = distribuido.add(divisao[0]);
-        }
-
-        List<String> ordemDeDesempate = new ArrayList<>(pesos.keySet());
-        ordemDeDesempate.sort(Comparator.comparing((String id) -> restos.get(id)).reversed()
-                .thenComparing(Comparator.naturalOrder()));
-        int sobra = centavos.subtract(distribuido).intValueExact();
-        for (int i = 0; i < sobra; i++) {
-            partes.merge(ordemDeDesempate.get(i), BigInteger.ONE, BigInteger::add);
-        }
-
-        assert partes.values().stream().reduce(BigInteger.ZERO, BigInteger::add).equals(centavos)
-                : "rateio criou ou perdeu centavos";
-        return partes;
     }
 
     private Pedido montarPedido(
