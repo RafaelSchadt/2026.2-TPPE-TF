@@ -1,5 +1,6 @@
 package supercompras;
 import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.math.MathContext;
 import java.math.RoundingMode;
 import java.util.*;
@@ -37,7 +38,7 @@ public class SistemaCompras {
         }
 
         CompraConfirmada compra = comprarComFailOver(lote, cotacoesValidas);
-        ResultadoRodada resultado = gerarESalvarPedidos(compra.cotacao(), compra.protocolo());
+        ResultadoRodada resultado = gerarESalvarPedidos(lote, compra.cotacao(), compra.protocolo());
         listas.clear();
         return resultado;
     }
@@ -151,20 +152,47 @@ public class SistemaCompras {
         throw new CompraNaoRealizadaException("Nenhum mercado aceitou a compra do lote.");
     }
 
-    private ResultadoRodada gerarESalvarPedidos(CotacaoAvaliada vencedora, String protocolo) {
+    private ResultadoRodada gerarESalvarPedidos(
+            Map<String, Integer> lote, CotacaoAvaliada vencedora, String protocolo) {
         String mercadoVencedor = vencedora.mercado().nome();
-        BigDecimal fretePorComprador = listas.isEmpty()
-                ? BigDecimal.ZERO
-                : vencedora.freteArredondado().divide(BigDecimal.valueOf(listas.size()), PRECISAO_DIVISAO);
+        Map<String, Map<String, BigInteger>> valoresPorComprador = new HashMap<>();
+        Map<String, BigInteger> subtotais = new HashMap<>();
+        for (String compradorId : listas.keySet()) {
+            valoresPorComprador.put(compradorId, new HashMap<>());
+            subtotais.put(compradorId, BigInteger.ZERO);
+        }
+
+        for (Map.Entry<String, Integer> linha : lote.entrySet()) {
+            String sku = linha.getKey();
+            BigInteger centavosDaLinha = emCentavos(vencedora.precosUnitarios().get(sku)
+                    .multiply(BigDecimal.valueOf(linha.getValue())));
+            Map<String, BigInteger> quantidades = new HashMap<>();
+            for (Map.Entry<String, Map<String, Integer>> lista : listas.entrySet()) {
+                Integer quantidade = lista.getValue().get(sku);
+                if (quantidade != null) {
+                    quantidades.put(lista.getKey(), BigInteger.valueOf(quantidade));
+                }
+            }
+            Map<String, BigInteger> partes = repartir(centavosDaLinha, quantidades);
+            for (Map.Entry<String, BigInteger> parte : partes.entrySet()) {
+                valoresPorComprador.get(parte.getKey()).put(sku, parte.getValue());
+                subtotais.merge(parte.getKey(), parte.getValue(), BigInteger::add);
+            }
+        }
+
+        Map<String, BigInteger> fretes = repartir(emCentavos(vencedora.freteArredondado()), subtotais);
+
         List<Pedido> pedidos = new ArrayList<>();
         for (Map.Entry<String, Map<String, Integer>> entrada : listas.entrySet()) {
+            String compradorId = entrada.getKey();
             Pedido pedido = montarPedido(
-                    entrada.getKey(),
+                    compradorId,
                     entrada.getValue(),
                     mercadoVencedor,
                     protocolo,
-                    vencedora.precosUnitarios(),
-                    fretePorComprador);
+                    valoresPorComprador.get(compradorId),
+                    subtotais.get(compradorId),
+                    fretes.get(compradorId));
             pedidos.add(pedido);
             repo.salvar(pedido);
         }
@@ -172,30 +200,68 @@ public class SistemaCompras {
         return new ResultadoRodada(mercadoVencedor, protocolo, vencedora.total(), pedidos);
     }
 
+    private static BigInteger emCentavos(BigDecimal valor) {
+        return valor.setScale(CASAS_DECIMAIS, RoundingMode.HALF_EVEN).unscaledValue();
+    }
+
+    private static BigDecimal emReais(BigInteger centavos) {
+        return new BigDecimal(centavos, CASAS_DECIMAIS);
+    }
+
+    // RN-07. BigInteger porque centavos x peso passa do limite de long com preço alto.
+    private static Map<String, BigInteger> repartir(BigInteger centavos, Map<String, BigInteger> pesos) {
+        Map<String, BigInteger> partes = new TreeMap<>();
+        if (pesos.isEmpty()) {
+            return partes;
+        }
+        BigInteger somaDosPesos = BigInteger.ZERO;
+        for (BigInteger peso : pesos.values()) {
+            somaDosPesos = somaDosPesos.add(peso);
+        }
+        Map<String, BigInteger> restos = new HashMap<>();
+        BigInteger distribuido = BigInteger.ZERO;
+        for (Map.Entry<String, BigInteger> peso : pesos.entrySet()) {
+            BigInteger[] divisao = centavos.multiply(peso.getValue()).divideAndRemainder(somaDosPesos);
+            partes.put(peso.getKey(), divisao[0]);
+            restos.put(peso.getKey(), divisao[1]);
+            distribuido = distribuido.add(divisao[0]);
+        }
+
+        List<String> ordemDeDesempate = new ArrayList<>(pesos.keySet());
+        ordemDeDesempate.sort(Comparator.comparing((String id) -> restos.get(id)).reversed()
+                .thenComparing(Comparator.naturalOrder()));
+        int sobra = centavos.subtract(distribuido).intValueExact();
+        for (int i = 0; i < sobra; i++) {
+            partes.merge(ordemDeDesempate.get(i), BigInteger.ONE, BigInteger::add);
+        }
+
+        assert partes.values().stream().reduce(BigInteger.ZERO, BigInteger::add).equals(centavos)
+                : "rateio criou ou perdeu centavos";
+        return partes;
+    }
+
     private Pedido montarPedido(
             String compradorId,
             Map<String, Integer> itens,
             String mercadoVencedor,
             String protocolo,
-            Map<String, BigDecimal> precos,
-            BigDecimal fretePorComprador) {
+            Map<String, BigInteger> centavosPorSku,
+            BigInteger subtotal,
+            BigInteger frete) {
         Pedido pedido = new Pedido();
         pedido.setId(protocolo + "-" + compradorId);
         pedido.setCompradorId(compradorId);
         pedido.setMercado(mercadoVencedor);
         pedido.setProtocolo(protocolo);
         pedido.setItens(itens);
-        BigDecimal subtotal = BigDecimal.ZERO;
         Map<String, BigDecimal> valores = new HashMap<>();
-        for (Map.Entry<String, Integer> item : itens.entrySet()) {
-            BigDecimal valor = arredondar(precos.get(item.getKey()).multiply(BigDecimal.valueOf(item.getValue())));
-            valores.put(item.getKey(), valor);
-            subtotal = subtotal.add(valor);
+        for (Map.Entry<String, BigInteger> valor : centavosPorSku.entrySet()) {
+            valores.put(valor.getKey(), emReais(valor.getValue()));
         }
         pedido.setValoresPorSku(valores);
-        pedido.setSubtotal(subtotal);
-        pedido.setFrete(arredondar(fretePorComprador));
-        pedido.setTotal(arredondar(subtotal.add(fretePorComprador)));
+        pedido.setSubtotal(emReais(subtotal));
+        pedido.setFrete(emReais(frete));
+        pedido.setTotal(emReais(subtotal.add(frete)));
         return pedido;
     }
 
