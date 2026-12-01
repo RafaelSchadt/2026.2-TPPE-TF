@@ -1,6 +1,9 @@
 package supercompras;
 
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
 
@@ -28,17 +31,36 @@ final class ListaCompras {
         if (itens == null) {
             throw rejeitar(aoRejeitar, LogSeguro.MotivoRejeicao.LISTA_NULA, "Lista de compras invalida");
         }
-        if (itens.size() < MIN_ITENS || itens.size() > MAX_ITENS) {
+        Set<Map.Entry<String, Integer>> entradas = itens.entrySet();
+        if (entradas == null) {
+            throw rejeitar(aoRejeitar, LogSeguro.MotivoRejeicao.LISTA_NULA, "Lista de compras invalida");
+        }
+        Map<String, Integer> copia = new LinkedHashMap<>();
+        int entradasLidas = 0;
+        for (Map.Entry<String, Integer> entrada : entradas) {
+            entradasLidas++;
+            if (entradasLidas > MAX_ITENS) {
+                throw rejeitar(
+                        aoRejeitar,
+                        LogSeguro.MotivoRejeicao.LISTA_FORA_DO_TAMANHO,
+                        "Lista de compras fora do tamanho permitido");
+            }
+            if (entrada == null) {
+                throw rejeitar(aoRejeitar, LogSeguro.MotivoRejeicao.SKU_INVALIDO, "SKU invalido na lista de compras");
+            }
+            String sku = entrada.getKey();
+            Integer quantidade = entrada.getValue();
+            validarSku(sku, aoRejeitar);
+            validarQuantidade(quantidade, aoRejeitar);
+            copia.put(sku, quantidade);
+        }
+        if (copia.size() < MIN_ITENS) {
             throw rejeitar(
                     aoRejeitar,
                     LogSeguro.MotivoRejeicao.LISTA_FORA_DO_TAMANHO,
                     "Lista de compras fora do tamanho permitido");
         }
-        for (String sku : itens.keySet()) {
-            validarSku(sku, aoRejeitar);
-            validarQuantidade(itens.get(sku), aoRejeitar);
-        }
-        return new ListaCompras(itens);
+        return new ListaCompras(Collections.unmodifiableMap(copia));
     }
 
     private static void validarSku(String sku, Consumer<LogSeguro.MotivoRejeicao> aoRejeitar) {
