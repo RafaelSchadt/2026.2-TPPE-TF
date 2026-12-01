@@ -14,7 +14,7 @@ public class SistemaCompras {
     private static final RoundingMode MODO_ARREDONDAMENTO = RoundingMode.HALF_UP;
     private final List<Mercado> mercados;
     private final PedidoRepositorio repo;
-    private final Map<String, Map<String, Integer>> listas = new LinkedHashMap<>();
+    private final Map<String, Map<String, Integer>> listas = new TreeMap<>();
 
     public SistemaCompras(List<Mercado> mercados, PedidoRepositorio repo) {
         this.mercados = mercados;
