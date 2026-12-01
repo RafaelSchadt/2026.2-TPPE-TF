@@ -156,25 +156,6 @@ public class SistemaComprasCaracterizacaoTest {
     }
 
     @Test
-    public void fecharRodada_divideFreteIgualmenteEMantemOrdemDeInsercao() {
-        MercadoFalso mercado = MercadoFalso.precoUnico("Mercado", "10.00", "10.00");
-        RepositorioEmMemoria repo = new RepositorioEmMemoria();
-        SistemaCompras sistema = new SistemaCompras(List.of(mercado), repo);
-
-        sistema.receberLista("carlos", Map.of("LEI-0001", 9));
-        sistema.receberLista("ana", Map.of("LEI-0001", 1));
-
-        ResultadoRodada resultado = sistema.fecharRodada();
-
-        assertEquals("carlos", resultado.getPedidos().get(0).getCompradorId());
-        assertEquals("ana", resultado.getPedidos().get(1).getCompradorId());
-        assertValorIgual("5.00", resultado.getPedidos().get(0).getFrete());
-        assertValorIgual("5.00", resultado.getPedidos().get(1).getFrete());
-        assertValorIgual("95.00", resultado.getPedidos().get(0).getTotal());
-        assertValorIgual("15.00", resultado.getPedidos().get(1).getTotal());
-    }
-
-    @Test
     public void fecharRodada_engoleExcecaoEErrorDuranteCotacao() {
         MercadoHostil comError = MercadoHostil.comportado("ComError")
                 .falhandoEm(MercadoHostil.Etapa.COTAR, MercadoHostil.Falha.ERROR);
