@@ -5,11 +5,15 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.fail;
 
+import java.util.AbstractMap;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.junit.Test;
 
 public class ListaComprasTest {
@@ -136,5 +140,128 @@ public class ListaComprasTest {
             assertFalse("Mensagem nao pode vazar trecho do SKU", mensagem.contains("SEGREDO"));
             assertFalse("Mensagem nao pode vazar texto injetado", mensagem.contains("INJECAO"));
         }
+    }
+
+    @Test
+    public void alterarMapaOriginalDepoisDaCriacaoNaoAlteraListaGuardada() {
+        Map<String, Integer> original = new HashMap<>();
+        original.put("LEI-0001", 2);
+
+        ListaCompras lista = ListaCompras.de(original);
+        original.put("LEI-0001", 999);
+        original.put("invalido", -1);
+        original.clear();
+
+        assertEquals(Map.of("LEI-0001", 2), lista.itens());
+    }
+
+    @Test
+    public void mapaDevolvidoPorItensEhImutavel() {
+        Map<String, Integer> original = new HashMap<>();
+        original.put("LEI-0001", 2);
+        ListaCompras lista = ListaCompras.de(original);
+
+        try {
+            lista.itens().put("ARR-0002", 1);
+            fail("Esperava UnsupportedOperationException ao alterar itens()");
+        } catch (UnsupportedOperationException esperado) {
+            // esperado
+        }
+
+        try {
+            lista.itens().clear();
+            fail("Esperava UnsupportedOperationException ao limpar itens()");
+        } catch (UnsupportedOperationException esperado) {
+            // esperado
+        }
+    }
+
+    @Test
+    public void rejeitaMapaMaliciosoQueMenteNoSizeComMaisDeVinteEntradas() {
+        Map<String, Integer> mapaMentiroso = new AbstractMap<>() {
+            @Override
+            public int size() {
+                return 1;
+            }
+
+            @Override
+            public Set<Entry<String, Integer>> entrySet() {
+                Set<Entry<String, Integer>> entradas = new LinkedHashSet<>();
+                for (int i = 1; i <= 21; i++) {
+                    entradas.add(new SimpleImmutableEntry<>(String.format("SKU-%04d", i), 1));
+                }
+                return entradas;
+            }
+        };
+
+        esperarInvalida(mapaMentiroso, LogSeguro.MotivoRejeicao.LISTA_FORA_DO_TAMANHO);
+    }
+
+    @Test
+    public void rejeitaMapaMaliciosoQueMenteNoSizeQuandoEstaVazio() {
+        Map<String, Integer> mapaMentirosoVazio = new AbstractMap<>() {
+            @Override
+            public int size() {
+                return 1;
+            }
+
+            @Override
+            public Set<Entry<String, Integer>> entrySet() {
+                return Collections.emptySet();
+            }
+        };
+
+        esperarInvalida(mapaMentirosoVazio, LogSeguro.MotivoRejeicao.LISTA_FORA_DO_TAMANHO);
+    }
+
+    @Test
+    public void mapaMaliciosoQueMudaValorNaSegundaLeituraNaoBurlaValidacao() {
+        Map<String, Integer> mapaToctou = new AbstractMap<>() {
+            private int leituras;
+
+            @Override
+            public Set<Entry<String, Integer>> entrySet() {
+                Entry<String, Integer> entradaHostil = new Entry<>() {
+                    @Override
+                    public String getKey() {
+                        return "LEI-0001";
+                    }
+
+                    @Override
+                    public Integer getValue() {
+                        leituras++;
+                        return leituras == 1 ? 2 : -999;
+                    }
+
+                    @Override
+                    public Integer setValue(Integer value) {
+                        throw new UnsupportedOperationException();
+                    }
+                };
+                return Collections.singleton(entradaHostil);
+            }
+        };
+
+        ListaCompras lista = ListaCompras.de(mapaToctou);
+
+        assertEquals(Map.of("LEI-0001", 2), lista.itens());
+        assertEquals(Integer.valueOf(2), lista.itens().get("LEI-0001"));
+    }
+
+    @Test
+    public void rejeitaMapaMaliciosoComEntradaNulaNoEntrySet() {
+        Map<String, Integer> mapaComEntradaNula = new AbstractMap<>() {
+            @Override
+            public int size() {
+                return 1;
+            }
+
+            @Override
+            public Set<Entry<String, Integer>> entrySet() {
+                return Collections.singleton(null);
+            }
+        };
+
+        esperarInvalida(mapaComEntradaNula, LogSeguro.MotivoRejeicao.SKU_INVALIDO);
     }
 }
