@@ -13,33 +13,49 @@ public class SistemaCompras {
     private final List<Mercado> mercados;
     private final PedidoRepositorio repo;
     private final Map<String, Map<String, Integer>> listas = new LinkedHashMap<>();
+    private final Object trava = new Object();
 
     public SistemaCompras(List<Mercado> mercados, PedidoRepositorio repo) {
         this.mercados = mercados;
         this.repo = repo;
     }
 
-    // recebe a lista de um comprador
+    // recebe a lista de um comprador (rn-02): valida tudo antes de alterar o estado
     public void receberLista(String compradorId, Map<String, Integer> itens) {
-        System.out.println("Recebendo lista de " + compradorId + " com itens " + itens);
-        if (itens == null) {
-            return;
+        CompradorId comprador = validarComprador(compradorId);
+        ListaCompras lista = ListaCompras.de(itens, LogSeguro::rejeicaoDeEntrada);
+        synchronized (trava) {
+            if (listas.containsKey(comprador.valor())) {
+                LogSeguro.rejeicaoDeEntrada(LogSeguro.MotivoRejeicao.LISTA_REPETIDA);
+                throw new EntradaInvalidaException("Lista de compras ja enviada nesta rodada");
+            }
+            listas.put(comprador.valor(), lista.itens());
         }
-        listas.put(compradorId, itens);
+    }
+
+    private static CompradorId validarComprador(String compradorId) {
+        try {
+            return CompradorId.de(compradorId);
+        } catch (EntradaInvalidaException e) {
+            LogSeguro.rejeicaoDeEntrada(LogSeguro.MotivoRejeicao.COMPRADOR_INVALIDO);
+            throw e;
+        }
     }
 
     public ResultadoRodada fecharRodada() {
-        Map<String, Integer> lote = consolidarLote();
+        synchronized (trava) {
+            Map<String, Integer> lote = consolidarLote();
 
-        List<CotacaoAvaliada> cotacoesValidas = avaliarCotacoes(lote);
-        if (cotacoesValidas.isEmpty()) {
-            throw new SemCotacaoValidaException("Nenhum mercado apresentou cotacao valida para o lote.");
+            List<CotacaoAvaliada> cotacoesValidas = avaliarCotacoes(lote);
+            if (cotacoesValidas.isEmpty()) {
+                throw new SemCotacaoValidaException("Nenhum mercado apresentou cotacao valida para o lote.");
+            }
+
+            CompraConfirmada compra = comprarComFailOver(lote, cotacoesValidas);
+            ResultadoRodada resultado = gerarESalvarPedidos(compra.cotacao(), compra.protocolo());
+            listas.clear();
+            return resultado;
         }
-
-        CompraConfirmada compra = comprarComFailOver(lote, cotacoesValidas);
-        ResultadoRodada resultado = gerarESalvarPedidos(compra.cotacao(), compra.protocolo());
-        listas.clear();
-        return resultado;
     }
 
     private static BigDecimal arredondar(BigDecimal valor) {
@@ -184,7 +200,7 @@ public class SistemaCompras {
         pedido.setCompradorId(compradorId);
         pedido.setMercado(mercadoVencedor);
         pedido.setProtocolo(protocolo);
-        pedido.setItens(itens);
+        pedido.setItens(new HashMap<>(itens));
         BigDecimal subtotal = BigDecimal.ZERO;
         Map<String, BigDecimal> valores = new HashMap<>();
         for (Map.Entry<String, Integer> item : itens.entrySet()) {
