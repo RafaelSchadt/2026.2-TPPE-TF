@@ -14,6 +14,7 @@ public class SistemaCompras {
     private final PedidoRepositorio repo;
     private final Map<String, Map<String, Integer>> listas = new LinkedHashMap<>();
     private final Object trava = new Object();
+    private static final String MSG_LISTA_REPETIDA = "Lista de compras ja enviada nesta rodada";
 
     public SistemaCompras(List<Mercado> mercados, PedidoRepositorio repo) {
         this.mercados = mercados;
@@ -24,10 +25,14 @@ public class SistemaCompras {
     public void receberLista(String compradorId, Map<String, Integer> itens) {
         CompradorId comprador = validarComprador(compradorId);
         ListaCompras lista = ListaCompras.de(itens, LogSeguro::rejeicaoDeEntrada);
+        registrarLista(comprador, lista);
+    }
+
+    private void registrarLista(CompradorId comprador, ListaCompras lista) {
         synchronized (trava) {
             if (listas.containsKey(comprador.valor())) {
                 LogSeguro.rejeicaoDeEntrada(LogSeguro.MotivoRejeicao.LISTA_REPETIDA);
-                throw new EntradaInvalidaException("Lista de compras ja enviada nesta rodada");
+                throw new EntradaInvalidaException(MSG_LISTA_REPETIDA);
             }
             listas.put(comprador.valor(), lista.itens());
         }
