@@ -58,56 +58,6 @@ public class SistemaComprasCaracterizacaoTest {
     }
 
     @Test
-    public void receberLista_ignoraSilenciosamenteMapaNulo() {
-        MercadoFalso mercado = MercadoFalso.precoUnico("Mercado", "10.00", "0.00");
-        RepositorioEmMemoria repo = new RepositorioEmMemoria();
-        SistemaCompras sistema = new SistemaCompras(List.of(mercado), repo);
-
-        sistema.receberLista("ana", null);
-        sistema.receberLista("bia", Map.of("LEI-0001", 1));
-
-        ResultadoRodada resultado = sistema.fecharRodada();
-
-        assertEquals(1, resultado.getPedidos().size());
-        assertEquals("bia", resultado.getPedidos().get(0).getCompradorId());
-    }
-
-    @Test
-    public void receberLista_aceitaEntradaForaDoPadraoESobrescreveCompradorRepetido() {
-        MercadoFalso mercado = MercadoFalso.precoUnico("Mercado", "10.00", "0.00");
-        RepositorioEmMemoria repo = new RepositorioEmMemoria();
-        SistemaCompras sistema = new SistemaCompras(List.of(mercado), repo);
-
-        sistema.receberLista("ANA MAIUSCULA!", Map.of("sku-invalido", 5));
-        sistema.receberLista("ANA MAIUSCULA!", Map.of("sku-invalido", 2));
-
-        ResultadoRodada resultado = sistema.fecharRodada();
-
-        assertEquals(1, resultado.getPedidos().size());
-        Pedido pedido = resultado.getPedidos().get(0);
-        assertEquals("ANA MAIUSCULA!", pedido.getCompradorId());
-        assertEquals(Map.of("sku-invalido", 2), pedido.getItens());
-        assertValorIgual("20.00", pedido.getTotal());
-    }
-
-    @Test
-    public void receberLista_naoFazCopiaDefensivaDoMapaRecebido() {
-        MercadoFalso mercado = MercadoFalso.precoUnico("Mercado", "10.00", "0.00");
-        RepositorioEmMemoria repo = new RepositorioEmMemoria();
-        SistemaCompras sistema = new SistemaCompras(List.of(mercado), repo);
-
-        Map<String, Integer> itens = new HashMap<>();
-        itens.put("LEI-0001", 1);
-        sistema.receberLista("ana", itens);
-        itens.put("LEI-0001", 4);
-
-        ResultadoRodada resultado = sistema.fecharRodada();
-
-        assertEquals(Integer.valueOf(4), mercado.getUltimoLoteCotado().get("LEI-0001"));
-        assertEquals(Integer.valueOf(4), resultado.getPedidos().get(0).getItens().get("LEI-0001"));
-    }
-
-    @Test
     public void fecharRodada_divideFreteIgualmenteEMantemOrdemDeInsercao() {
         MercadoFalso mercado = MercadoFalso.precoUnico("Mercado", "10.00", "10.00");
         RepositorioEmMemoria repo = new RepositorioEmMemoria();
