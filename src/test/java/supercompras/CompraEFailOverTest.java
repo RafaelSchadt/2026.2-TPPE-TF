@@ -193,4 +193,33 @@ public class CompraEFailOverTest {
         @Override public void salvar(Pedido pedido) {}
         @Override public List<Pedido> buscarPorComprador(String compradorId) { return List.of(); }
     }
+
+    @Test
+    public void deveFazerFailOverQuandoCompraLancaRuntimeExceptionNaoChecada() {
+        AtomicInteger tentativasM1 = new AtomicInteger();
+        Mercado m1 = new MercadoConfiguravel("Mercado1", new BigDecimal("5.00"), () -> {
+            tentativasM1.incrementAndGet();
+            throw new IllegalStateException("bug interno no parceiro");
+        });
+        Mercado m2 = new MercadoConfiguravel("Mercado2", new BigDecimal("6.00"), () -> "PROT-OK");
+
+        SistemaCompras sistema = new SistemaCompras(Arrays.asList(m1, m2), new RepositorioVazio());
+        sistema.receberLista("ana", Map.of("LEI-0001", 1));
+
+        ResultadoRodada res = sistema.fecharRodada();
+        assertEquals("Mercado2", res.getMercadoVencedor());
+        assertEquals(1, tentativasM1.get());
+    }
+    
+    @Test
+    public void deveFazerFailOverQuandoProtocoloForNulo() {
+        Mercado m1 = new MercadoConfiguravel("Mercado1", new BigDecimal("5.00"), () -> null);
+        Mercado m2 = new MercadoConfiguravel("Mercado2", new BigDecimal("6.00"), () -> "PROT-OK");
+
+        SistemaCompras sistema = new SistemaCompras(Arrays.asList(m1, m2), new RepositorioVazio());
+        sistema.receberLista("ana", Map.of("LEI-0001", 1));
+
+        ResultadoRodada res = sistema.fecharRodada();
+        assertEquals("Mercado2", res.getMercadoVencedor());
+    }
 }
