@@ -49,7 +49,7 @@ public class SistemaCompras {
 
     public ResultadoRodada fecharRodada() {
         synchronized (trava) {
-            Map<String, Integer> lote = consolidarLote();
+            Map<String, Integer> lote = Lote.consolidar(listas.values());
 
             List<CotacaoAvaliada> cotacoesValidas = avaliarCotacoes(lote);
             if (cotacoesValidas.isEmpty()) {
@@ -65,16 +65,6 @@ public class SistemaCompras {
 
     private static BigDecimal arredondar(BigDecimal valor) {
         return valor.setScale(CASAS_DECIMAIS, MODO_ARREDONDAMENTO);
-    }
-
-    private Map<String, Integer> consolidarLote() {
-        Map<String, Integer> lote = new TreeMap<>();
-        for (Map<String, Integer> lista : listas.values()) {
-            for (Map.Entry<String, Integer> item : lista.entrySet()) {
-                lote.merge(item.getKey(), item.getValue(), Integer::sum);
-            }
-        }
-        return Collections.unmodifiableMap(lote);
     }
 
     private List<CotacaoAvaliada> avaliarCotacoes(Map<String, Integer> lote) {
