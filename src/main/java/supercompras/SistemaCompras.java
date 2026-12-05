@@ -80,18 +80,28 @@ public class SistemaCompras {
     }
 
     private CotacaoAvaliada avaliarMercado(Mercado mercado, Map<String, Integer> lote) {
-        if (mercado == null || mercado.nome() == null || mercado.nome().isBlank()) {
+        if (mercado == null) {
+            LogSeguro.mercadoDesqualificado(null, LogSeguro.MotivoDesqualificacao.NOME_INVALIDO);
             return null;
         }
+        String nome = null;
         try {
+            nome = mercado.nome();
+            if (nome == null || nome.isBlank()) {
+                LogSeguro.mercadoDesqualificado(nome, LogSeguro.MotivoDesqualificacao.NOME_INVALIDO);
+                return null;
+            }
+
             Map<String, BigDecimal> cotados = mercado.cotarPrecosUnitarios(lote);
             Map<String, BigDecimal> precosFiltrados = filtrarECopiarPrecos(lote, cotados);
             if (precosFiltrados == null) {
+                LogSeguro.mercadoDesqualificado(nome, LogSeguro.MotivoDesqualificacao.PRECOS_INVALIDOS);
                 return null;
             }
 
             BigDecimal freteBruto = mercado.frete(lote);
             if (freteBruto == null || freteBruto.compareTo(BigDecimal.ZERO) < 0) {
+                LogSeguro.mercadoDesqualificado(nome, LogSeguro.MotivoDesqualificacao.FRETE_INVALIDO);
                 return null;
             }
 
@@ -100,11 +110,16 @@ public class SistemaCompras {
 
             return new CotacaoAvaliada(
                     mercado,
+                    nome,
                     Collections.unmodifiableMap(precosFiltrados),
                     freteArredondado,
                     total
             );
-        } catch (MercadoIndisponivelException | RuntimeException e) {
+        } catch (MercadoIndisponivelException e) {
+            LogSeguro.mercadoDesqualificado(nome, LogSeguro.MotivoDesqualificacao.INDISPONIVEL);
+            return null;
+        } catch (RuntimeException e) {
+            LogSeguro.mercadoDesqualificado(nome, LogSeguro.MotivoDesqualificacao.ERRO_DE_EXECUCAO);
             return null;
         }
     }
@@ -163,7 +178,7 @@ public class SistemaCompras {
     }
 
     private ResultadoRodada gerarESalvarPedidos(CotacaoAvaliada vencedora, String protocolo) {
-        String mercadoVencedor = vencedora.mercado().nome();
+        String mercadoVencedor = vencedora.nomeMercado();
         BigDecimal fretePorComprador = listas.isEmpty()
                 ? BigDecimal.ZERO
                 : vencedora.freteArredondado().divide(BigDecimal.valueOf(listas.size()), PRECISAO_DIVISAO);
@@ -212,6 +227,7 @@ public class SistemaCompras {
 
     private record CotacaoAvaliada(
             Mercado mercado,
+            String nomeMercado,
             Map<String, BigDecimal> precosUnitarios,
             BigDecimal freteArredondado,
             BigDecimal total
@@ -222,7 +238,7 @@ public class SistemaCompras {
             int cmpTotal = this.total.compareTo(outra.total);
             return (cmpTotal != 0)
                     ? cmpTotal
-                    : this.mercado.nome().compareTo(outra.mercado.nome());
+                    : this.nomeMercado.compareTo(outra.nomeMercado);
         }
     }
 
