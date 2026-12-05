@@ -1,8 +1,15 @@
 package supercompras;
+
 import java.math.BigDecimal;
 import java.math.MathContext;
 import java.math.RoundingMode;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 
 // Orquestra o recebimento de listas, cotação, compra com fail-over e geração de pedidos.
 public class SistemaCompras {
@@ -51,12 +58,14 @@ public class SistemaCompras {
         synchronized (trava) {
             Map<String, Integer> lote = consolidarLote();
 
-            List<CotacaoAvaliada> cotacoesValidas = avaliarCotacoes(lote);
+            List<CompraComFailOver.CotacaoAvaliada> cotacoesValidas = avaliarCotacoes(lote);
             if (cotacoesValidas.isEmpty()) {
                 throw new SemCotacaoValidaException("Nenhum mercado apresentou cotacao valida para o lote.");
             }
 
-            CompraConfirmada compra = comprarComFailOver(lote, cotacoesValidas);
+            // Refatorado (SM-08): delega a compra para a classe extraída
+            CompraComFailOver.CompraConfirmada compra = new CompraComFailOver(lote, cotacoesValidas).confirmar();
+            
             ResultadoRodada resultado = gerarESalvarPedidos(compra.cotacao(), compra.protocolo());
             listas.clear();
             return resultado;
@@ -77,10 +86,10 @@ public class SistemaCompras {
         return Collections.unmodifiableMap(lote);
     }
 
-    private List<CotacaoAvaliada> avaliarCotacoes(Map<String, Integer> lote) {
-        List<CotacaoAvaliada> validas = new ArrayList<>();
+    private List<CompraComFailOver.CotacaoAvaliada> avaliarCotacoes(Map<String, Integer> lote) {
+        List<CompraComFailOver.CotacaoAvaliada> validas = new ArrayList<>();
         for (Mercado mercado : mercados) {
-            CotacaoAvaliada avaliada = avaliarMercado(mercado, lote);
+            CompraComFailOver.CotacaoAvaliada avaliada = avaliarMercado(mercado, lote);
             if (avaliada != null) {
                 validas.add(avaliada);
             }
@@ -89,7 +98,7 @@ public class SistemaCompras {
         return validas;
     }
 
-    private CotacaoAvaliada avaliarMercado(Mercado mercado, Map<String, Integer> lote) {
+    private CompraComFailOver.CotacaoAvaliada avaliarMercado(Mercado mercado, Map<String, Integer> lote) {
         if (mercado == null || mercado.nome() == null || mercado.nome().isBlank()) {
             return null;
         }
@@ -108,7 +117,7 @@ public class SistemaCompras {
             BigDecimal freteArredondado = freteBruto.setScale(CASAS_DECIMAIS, RoundingMode.HALF_EVEN);
             BigDecimal total = calcularTotalMercado(lote, precosFiltrados, freteArredondado);
 
-            return new CotacaoAvaliada(
+            return new CompraComFailOver.CotacaoAvaliada(
                     mercado,
                     Collections.unmodifiableMap(precosFiltrados),
                     freteArredondado,
@@ -151,28 +160,7 @@ public class SistemaCompras {
         return total;
     }
 
-    private CompraConfirmada comprarComFailOver(
-            Map<String, Integer> lote, List<CotacaoAvaliada> cotacoesOrdenadas) {
-        Set<Mercado> jaTentados = Collections.newSetFromMap(new IdentityHashMap<>());
-
-        for (CotacaoAvaliada cotacao : cotacoesOrdenadas) {
-            Mercado mercado = cotacao.mercado();
-            if (!jaTentados.add(mercado)) {
-                continue;
-            }
-            try {
-                String protocolo = mercado.comprar(lote, cotacao.precosUnitarios());
-                if (protocolo != null && !protocolo.isBlank()) {
-                    return new CompraConfirmada(cotacao, protocolo);
-                }
-            } catch (MercadoIndisponivelException | RuntimeException e) {
-                // Falha na compra: tenta o próximo mercado; Error propaga (RN 8)
-            }
-        }
-        throw new CompraNaoRealizadaException("Nenhum mercado aceitou a compra do lote.");
-    }
-
-    private ResultadoRodada gerarESalvarPedidos(CotacaoAvaliada vencedora, String protocolo) {
+    private ResultadoRodada gerarESalvarPedidos(CompraComFailOver.CotacaoAvaliada vencedora, String protocolo) {
         String mercadoVencedor = vencedora.mercado().nome();
         BigDecimal fretePorComprador = listas.isEmpty()
                 ? BigDecimal.ZERO
@@ -219,22 +207,4 @@ public class SistemaCompras {
         pedido.setTotal(arredondar(subtotal.add(fretePorComprador)));
         return pedido;
     }
-
-    private record CotacaoAvaliada(
-            Mercado mercado,
-            Map<String, BigDecimal> precosUnitarios,
-            BigDecimal freteArredondado,
-            BigDecimal total
-    ) implements Comparable<CotacaoAvaliada> {
-
-        @Override
-        public int compareTo(CotacaoAvaliada outra) {
-            int cmpTotal = this.total.compareTo(outra.total);
-            return (cmpTotal != 0)
-                    ? cmpTotal
-                    : this.mercado.nome().compareTo(outra.mercado.nome());
-        }
-    }
-
-    private record CompraConfirmada(CotacaoAvaliada cotacao, String protocolo) {}
 }
