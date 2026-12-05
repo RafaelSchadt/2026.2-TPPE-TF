@@ -1,10 +1,12 @@
 package supercompras;
 
+import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -53,17 +55,21 @@ public class PedidoRepositorioJdbc implements PedidoRepositorio {
                 p.setSubtotal(rs.getBigDecimal("subtotal"));
                 p.setFrete(rs.getBigDecimal("frete"));
                 p.setTotal(rs.getBigDecimal("total"));
+                Map<String, Integer> itens = new HashMap<>();
+                Map<String, BigDecimal> valoresPorSku = new HashMap<>();
                 Statement s2 = c.createStatement();
                 ResultSet ri = s2.executeQuery("SELECT * FROM pedido_item WHERE pedido_id = '" + p.getId() + "'");
                 while (ri.next()) {
-                    p.getItens().put(ri.getString("sku"), ri.getInt("quantidade"));
-                    p.getValoresPorSku().put(ri.getString("sku"), ri.getBigDecimal("valor"));
+                    itens.put(ri.getString("sku"), ri.getInt("quantidade"));
+                    valoresPorSku.put(ri.getString("sku"), ri.getBigDecimal("valor"));
                 }
+                p.setItens(itens);
+                p.setValoresPorSku(valoresPorSku);
                 r.add(p);
             }
         } catch (SQLException e) {
             e.printStackTrace();
         }
-        return r;
+        return List.copyOf(r);
     }
 }

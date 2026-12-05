@@ -33,7 +33,7 @@ final class PedidosDeTeste {
     static void adulterar(Pedido pedido) {
         pedido.setMercado("Adulterado");
         pedido.setTotal(null);
-        pedido.getItens().put("ADU-0001", 1);
+        pedido.setItens(Map.of("ADU-0001", 1));
     }
 
     // Só os mapas precisam de cópia nova; String e BigDecimal não mudam.

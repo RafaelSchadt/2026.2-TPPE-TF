@@ -13,7 +13,7 @@ public class ResultadoRodada {
         this.mercadoVencedor = mercadoVencedor;
         this.protocolo = protocolo;
         this.totalLote = totalLote;
-        this.pedidos = pedidos;
+        this.pedidos = pedidos == null ? List.of() : List.copyOf(pedidos);
     }
 
     public String getMercadoVencedor() { return mercadoVencedor; }
