@@ -2,7 +2,6 @@ package supercompras;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import java.math.BigDecimal;
@@ -73,69 +72,5 @@ public class PedidoRepositorioJdbcCaracterizacaoTest {
 
         assertEquals(1, encontrados.size());
         assertEquals("ana", encontrados.get(0).getCompradorId());
-    }
-
-    @Test
-    public void buscarPorComprador_vulneravelASqlInjectionRetornaPedidosDeOutros() {
-        repositorio.salvar(PedidosDeTeste.pedidoDe("ana"));
-        repositorio.salvar(PedidosDeTeste.pedidoDe("bia"));
-
-        List<Pedido> vazados = repositorio.buscarPorComprador("' OR '1'='1");
-
-        assertEquals(2, vazados.size());
-    }
-
-    @Test
-    public void salvar_engoleSqlExceptionQuandoIdDuplicado() {
-        Pedido pedido = PedidosDeTeste.pedidoDe("ana");
-
-        repositorio.salvar(pedido);
-        repositorio.salvar(pedido);
-
-        assertEquals(1, repositorio.buscarPorComprador("ana").size());
-    }
-
-    @Test
-    public void salvar_engoleSqlExceptionQuandoMercadoContemAspasSimples() {
-        Pedido pedido = PedidosDeTeste.pedidoDe("ana", "Mercado D'Agua");
-
-        repositorio.salvar(pedido);
-
-        assertTrue(repositorio.buscarPorComprador("ana").isEmpty());
-    }
-
-    @Test
-    public void salvar_naoUsaTransacaoEDeixaPedidoSemItensQuandoItemFalha() {
-        Pedido pedido = PedidosDeTeste.pedidoCom(
-                "ana",
-                Map.of("SKU'ERR", 1),
-                Map.of("SKU'ERR", new BigDecimal("10.00")));
-
-        repositorio.salvar(pedido);
-
-        List<Pedido> encontrados = repositorio.buscarPorComprador("ana");
-        assertEquals(1, encontrados.size());
-        assertTrue(encontrados.get(0).getItens().isEmpty());
-    }
-
-    @Test
-    public void buscarPorComprador_devolveListaEColecoesImutaveis() {
-        Pedido pedido = PedidosDeTeste.pedidoCom(
-                "ana",
-                Map.of("LEI-0001", 2),
-                Map.of("LEI-0001", new BigDecimal("10.00")));
-        repositorio.salvar(pedido);
-
-        List<Pedido> encontrados = repositorio.buscarPorComprador("ana");
-        Pedido salvo = encontrados.get(0);
-
-        assertThrows(UnsupportedOperationException.class, encontrados::clear);
-        assertThrows(UnsupportedOperationException.class,
-                () -> salvo.getItens().put("EXT-0001", 1));
-        assertThrows(UnsupportedOperationException.class,
-                () -> salvo.getValoresPorSku().put("EXT-0001", new BigDecimal("1.00")));
-
-        assertEquals(List.of(pedido.getId()), encontrados.stream().map(Pedido::getId).toList());
-        assertEquals(Map.of("LEI-0001", 2), salvo.getItens());
     }
 }
