@@ -140,12 +140,6 @@ public class SistemaCompras {
             String protocolo,
             Map<String, BigDecimal> precos,
             BigDecimal fretePorComprador) {
-        Pedido pedido = new Pedido();
-        pedido.setId(protocolo + "-" + compradorId);
-        pedido.setCompradorId(compradorId);
-        pedido.setMercado(mercadoVencedor);
-        pedido.setProtocolo(protocolo);
-        pedido.setItens(itens);
         BigDecimal subtotal = BigDecimal.ZERO;
         Map<String, BigDecimal> valores = new HashMap<>();
         for (Map.Entry<String, Integer> item : itens.entrySet()) {
@@ -153,11 +147,7 @@ public class SistemaCompras {
             valores.put(item.getKey(), valor);
             subtotal = subtotal.add(valor);
         }
-        pedido.setValoresPorSku(valores);
-        pedido.setSubtotal(subtotal);
-        pedido.setFrete(arredondar(fretePorComprador));
-        pedido.setTotal(arredondar(subtotal.add(fretePorComprador)));
-        return pedido;
+        return new Pedido(protocolo, compradorId, mercadoVencedor, itens, valores, subtotal, fretePorComprador);
     }
 
     private record CotacaoSelecionada(Mercado mercado, Map<String, BigDecimal> precos) {

@@ -2,6 +2,7 @@ package supercompras;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import java.math.BigDecimal;
@@ -96,8 +97,7 @@ public class PedidoRepositorioJdbcCaracterizacaoTest {
 
     @Test
     public void salvar_engoleSqlExceptionQuandoMercadoContemAspasSimples() {
-        Pedido pedido = PedidosDeTeste.pedidoDe("ana");
-        pedido.setMercado("Mercado D'Agua");
+        Pedido pedido = PedidosDeTeste.pedidoDe("ana", "Mercado D'Agua");
 
         repositorio.salvar(pedido);
 
@@ -119,7 +119,7 @@ public class PedidoRepositorioJdbcCaracterizacaoTest {
     }
 
     @Test
-    public void buscarPorComprador_expoeListaEColecoesDoPedidoMutaveis() {
+    public void buscarPorComprador_devolveListaEColecoesImutaveis() {
         Pedido pedido = PedidosDeTeste.pedidoCom(
                 "ana",
                 Map.of("LEI-0001", 2),
@@ -128,11 +128,14 @@ public class PedidoRepositorioJdbcCaracterizacaoTest {
 
         List<Pedido> encontrados = repositorio.buscarPorComprador("ana");
         Pedido salvo = encontrados.get(0);
-        salvo.getItens().put("EXT-0001", 1);
-        salvo.getValoresPorSku().put("EXT-0001", new BigDecimal("1.00"));
-        encontrados.clear();
 
-        assertEquals(Integer.valueOf(1), salvo.getItens().get("EXT-0001"));
-        assertTrue(encontrados.isEmpty());
+        assertThrows(UnsupportedOperationException.class, encontrados::clear);
+        assertThrows(UnsupportedOperationException.class,
+                () -> salvo.getItens().put("EXT-0001", 1));
+        assertThrows(UnsupportedOperationException.class,
+                () -> salvo.getValoresPorSku().put("EXT-0001", new BigDecimal("1.00")));
+
+        assertEquals(List.of(pedido.getId()), encontrados.stream().map(Pedido::getId).toList());
+        assertEquals(Map.of("LEI-0001", 2), salvo.getItens());
     }
 }
