@@ -71,6 +71,7 @@ public class PedidoRepositorioJdbcTest {
         pedido.setTotal(new BigDecimal("12.5"));
 
         repositorio.salvar(pedido);
+        assertTrue(conexaoReal.getAutoCommit());
 
         List<Pedido> encontrados = repositorio.buscarPorComprador("ana");
         assertEquals(1, encontrados.size());
