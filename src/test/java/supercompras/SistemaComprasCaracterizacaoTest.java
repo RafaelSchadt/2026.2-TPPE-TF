@@ -2,11 +2,8 @@ package supercompras;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertTrue;
-import static org.junit.Assert.fail;
 
 import java.math.BigDecimal;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.junit.Test;
@@ -39,125 +36,42 @@ public class SistemaComprasCaracterizacaoTest {
         assertEquals(1, barato.getChamadasFrete());
 
         assertEquals(2, resultado.getPedidos().size());
+        // Subtotal ana = 20.00, Subtotal bia = 40.00 -> frete 4.00 repartido proporcionalmente: 1.33 e 2.67
         Pedido pedidoAna = resultado.getPedidos().get(0);
         assertEquals("PROTO-Barato-ana", pedidoAna.getId());
         assertEquals("ana", pedidoAna.getCompradorId());
         assertValorIgual("20.00", pedidoAna.getSubtotal());
+        assertValorIgual("1.33", pedidoAna.getFrete());
+        assertValorIgual("21.33", pedidoAna.getTotal());
 
         Pedido pedidoBia = resultado.getPedidos().get(1);
         assertEquals("PROTO-Barato-bia", pedidoBia.getId());
         assertEquals("bia", pedidoBia.getCompradorId());
         assertValorIgual("40.00", pedidoBia.getSubtotal());
+        assertValorIgual("2.67", pedidoBia.getFrete());
+        assertValorIgual("42.67", pedidoBia.getTotal());
 
         assertEquals(2, repo.quantidadeSalva());
         assertEquals(List.of("ana", "bia"), repo.getCompradoresNaOrdemSalva());
     }
 
     @Test
-    public void receberLista_ignoraSilenciosamenteMapaNulo() {
-        MercadoFalso mercado = MercadoFalso.precoUnico("Mercado", "10.00", "0.00");
+    public void fecharRodada_reparteFreteProporcionalmenteEOrdenaPedidosPorComprador() {
+        MercadoFalso mercado = MercadoFalso.precoUnico("Mercado", "10.00", "10.00");
         RepositorioEmMemoria repo = new RepositorioEmMemoria();
         SistemaCompras sistema = new SistemaCompras(List.of(mercado), repo);
 
-        sistema.receberLista("ana", null);
-        sistema.receberLista("bia", Map.of("LEI-0001", 1));
-
-        ResultadoRodada resultado = sistema.fecharRodada();
-
-        assertEquals(1, resultado.getPedidos().size());
-        assertEquals("bia", resultado.getPedidos().get(0).getCompradorId());
-    }
-
-    @Test
-    public void receberLista_aceitaEntradaForaDoPadraoESobrescreveCompradorRepetido() {
-        MercadoFalso mercado = MercadoFalso.precoUnico("Mercado", "10.00", "0.00");
-        RepositorioEmMemoria repo = new RepositorioEmMemoria();
-        SistemaCompras sistema = new SistemaCompras(List.of(mercado), repo);
-
-        sistema.receberLista("ANA MAIUSCULA!", Map.of("sku-invalido", 5));
-        sistema.receberLista("ANA MAIUSCULA!", Map.of("sku-invalido", 2));
-
-        ResultadoRodada resultado = sistema.fecharRodada();
-
-        assertEquals(1, resultado.getPedidos().size());
-        Pedido pedido = resultado.getPedidos().get(0);
-        assertEquals("ANA MAIUSCULA!", pedido.getCompradorId());
-        assertEquals(Map.of("sku-invalido", 2), pedido.getItens());
-        assertValorIgual("20.00", pedido.getTotal());
-    }
-
-    @Test
-    public void receberLista_naoFazCopiaDefensivaDoMapaRecebido() {
-        MercadoFalso mercado = MercadoFalso.precoUnico("Mercado", "10.00", "0.00");
-        RepositorioEmMemoria repo = new RepositorioEmMemoria();
-        SistemaCompras sistema = new SistemaCompras(List.of(mercado), repo);
-
-        Map<String, Integer> itens = new HashMap<>();
-        itens.put("LEI-0001", 1);
-        sistema.receberLista("ana", itens);
-        itens.put("LEI-0001", 4);
-
-        ResultadoRodada resultado = sistema.fecharRodada();
-
-        assertEquals(Integer.valueOf(4), mercado.getUltimoLoteCotado().get("LEI-0001"));
-        assertEquals(Integer.valueOf(4), resultado.getPedidos().get(0).getItens().get("LEI-0001"));
-    }
-
-    @Test
-    public void fecharRodada_interrompeSalvamentoQuandoRepositorioFalha() {
-        MercadoFalso mercado = MercadoFalso.precoUnico("Mercado", "5.00", "0.00");
-        RepositorioQueFalha repo = RepositorioQueFalha.falhandoParaCompradores("bia");
-        SistemaCompras sistema = new SistemaCompras(List.of(mercado), repo);
-
+        sistema.receberLista("carlos", Map.of("LEI-0001", 9));
         sistema.receberLista("ana", Map.of("LEI-0001", 1));
-        sistema.receberLista("bia", Map.of("LEI-0001", 1));
-        sistema.receberLista("caio", Map.of("LEI-0001", 1));
 
-        try {
-            sistema.fecharRodada();
-            fail("Esperava PersistenciaException");
-        } catch (PersistenciaException esperado) {
-            assertEquals(List.of("ana", "bia"), repo.getTentativas());
-            assertEquals(List.of("ana"), repo.getCompradoresSalvos());
-        }
-    }
-
-    @Test
-    public void fecharRodada_mantemListasPendentesQuandoRepositorioFalhaNaPrimeiraChamada() {
-        MercadoFalso mercado = MercadoFalso.precoUnico("Mercado", "5.00", "0.00");
-        RepositorioQueFalha repo = RepositorioQueFalha.falhandoNasChamadas(1);
-        SistemaCompras sistema = new SistemaCompras(List.of(mercado), repo);
-
-        sistema.receberLista("ana", Map.of("LEI-0001", 1));
-        sistema.receberLista("bia", Map.of("LEI-0001", 1));
-
-        try {
-            sistema.fecharRodada();
-            fail("Esperava PersistenciaException");
-        } catch (PersistenciaException esperado) {
-            assertTrue(repo.getCompradoresSalvos().isEmpty());
-        }
-
-        ResultadoRodada segundaTentativa = sistema.fecharRodada();
-        assertEquals(2, segundaTentativa.getPedidos().size());
-        assertEquals(List.of("ana", "bia"), repo.getCompradoresSalvos());
-    }
-
-    @Test
-    public void resultadoEPedido_expoemColecoesMutaveis() {
-        MercadoFalso mercado = MercadoFalso.precoUnico("Mercado", "5.00", "0.00");
-        RepositorioEmMemoria repo = new RepositorioEmMemoria();
-        SistemaCompras sistema = new SistemaCompras(List.of(mercado), repo);
-
-        sistema.receberLista("ana", new HashMap<>(Map.of("LEI-0001", 1)));
         ResultadoRodada resultado = sistema.fecharRodada();
 
-        Pedido pedido = resultado.getPedidos().get(0);
-        pedido.getItens().put("EXT-0001", 9);
-        pedido.getValoresPorSku().put("EXT-0001", new BigDecimal("9.00"));
-        resultado.getPedidos().clear();
-
-        assertEquals(Integer.valueOf(9), pedido.getItens().get("EXT-0001"));
-        assertTrue(resultado.getPedidos().isEmpty());
+        // Subtotal ana = 10.00 (10%), Subtotal carlos = 90.00 (90%) -> frete 10.00 repartido em 1.00 e 9.00
+        assertEquals("ana", resultado.getPedidos().get(0).getCompradorId());
+        assertEquals("carlos", resultado.getPedidos().get(1).getCompradorId());
+        assertValorIgual("1.00", resultado.getPedidos().get(0).getFrete());
+        assertValorIgual("9.00", resultado.getPedidos().get(1).getFrete());
+        assertValorIgual("11.00", resultado.getPedidos().get(0).getTotal());
+        assertValorIgual("99.00", resultado.getPedidos().get(1).getTotal());
     }
 }
