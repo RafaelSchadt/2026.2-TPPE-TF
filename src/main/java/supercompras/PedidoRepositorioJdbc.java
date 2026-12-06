@@ -159,17 +159,14 @@ public class PedidoRepositorioJdbc implements PedidoRepositorio {
         Map<String, BigDecimal> valoresPorSku = new LinkedHashMap<>();
         carregarItens(pedidoId, itens, valoresPorSku);
 
-        Pedido pedido = new Pedido();
-        pedido.setId(pedidoId);
-        pedido.setCompradorId(rs.getString("comprador_id"));
-        pedido.setMercado(rs.getString("mercado"));
-        pedido.setProtocolo(rs.getString("protocolo"));
-        pedido.setSubtotal(normalizarEscala(rs.getBigDecimal("subtotal")));
-        pedido.setFrete(normalizarEscala(rs.getBigDecimal("frete")));
-        pedido.setTotal(normalizarEscala(rs.getBigDecimal("total")));
-        pedido.setItens(Map.copyOf(itens));
-        pedido.setValoresPorSku(Map.copyOf(valoresPorSku));
-        return pedido;
+        return new Pedido(
+                rs.getString("protocolo"),
+                rs.getString("comprador_id"),
+                rs.getString("mercado"),
+                itens,
+                valoresPorSku,
+                normalizarEscala(rs.getBigDecimal("subtotal")),
+                normalizarEscala(rs.getBigDecimal("frete")));
     }
 
     private void carregarItens(String pedidoId, Map<String, Integer> itens,

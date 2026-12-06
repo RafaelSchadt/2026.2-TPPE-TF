@@ -2,10 +2,8 @@ package supercompras;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertTrue;
 
 import java.math.BigDecimal;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.junit.Test;
@@ -57,7 +55,7 @@ public class SistemaComprasCaracterizacaoTest {
     }
 
     @Test
-    public void fecharRodada_divideFreteIgualmenteEmOrdemCrescenteDeComprador() {
+    public void fecharRodada_divideFreteIgualmenteEOrdenaPedidosPorComprador() {
         MercadoFalso mercado = MercadoFalso.precoUnico("Mercado", "10.00", "10.00");
         RepositorioEmMemoria repo = new RepositorioEmMemoria();
         SistemaCompras sistema = new SistemaCompras(List.of(mercado), repo);
@@ -73,23 +71,5 @@ public class SistemaComprasCaracterizacaoTest {
         assertValorIgual("5.00", resultado.getPedidos().get(1).getFrete());
         assertValorIgual("15.00", resultado.getPedidos().get(0).getTotal());
         assertValorIgual("95.00", resultado.getPedidos().get(1).getTotal());
-    }
-
-    @Test
-    public void resultadoEPedido_expoemColecoesMutaveis() {
-        MercadoFalso mercado = MercadoFalso.precoUnico("Mercado", "5.00", "0.00");
-        RepositorioEmMemoria repo = new RepositorioEmMemoria();
-        SistemaCompras sistema = new SistemaCompras(List.of(mercado), repo);
-
-        sistema.receberLista("ana", new HashMap<>(Map.of("LEI-0001", 1)));
-        ResultadoRodada resultado = sistema.fecharRodada();
-
-        Pedido pedido = resultado.getPedidos().get(0);
-        pedido.getItens().put("EXT-0001", 9);
-        pedido.getValoresPorSku().put("EXT-0001", new BigDecimal("9.00"));
-        resultado.getPedidos().clear();
-
-        assertEquals(Integer.valueOf(9), pedido.getItens().get("EXT-0001"));
-        assertTrue(resultado.getPedidos().isEmpty());
     }
 }

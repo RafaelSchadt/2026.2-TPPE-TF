@@ -12,7 +12,7 @@ public class SistemaCompras {
     private static final RoundingMode MODO_ARREDONDAMENTO = RoundingMode.HALF_UP;
     private final List<Mercado> mercados;
     private final PedidoRepositorio repo;
-    private final Map<String, Map<String, Integer>> listas = new LinkedHashMap<>();
+    private final Map<String, Map<String, Integer>> listas = new TreeMap<>();
     private final Object trava = new Object();
     private static final String MSG_LISTA_REPETIDA = "Lista de compras ja enviada nesta rodada";
     private static final String MSG_SEM_LISTAS = "Nenhuma lista pendente para fechar a rodada";
@@ -144,12 +144,6 @@ public class SistemaCompras {
             String protocolo,
             Map<String, BigDecimal> precos,
             BigDecimal fretePorComprador) {
-        Pedido pedido = new Pedido();
-        pedido.setId(protocolo + "-" + compradorId);
-        pedido.setCompradorId(compradorId);
-        pedido.setMercado(mercadoVencedor);
-        pedido.setProtocolo(protocolo);
-        pedido.setItens(new HashMap<>(itens));
         BigDecimal subtotal = BigDecimal.ZERO;
         Map<String, BigDecimal> valores = new HashMap<>();
         for (Map.Entry<String, Integer> item : itens.entrySet()) {
@@ -157,11 +151,7 @@ public class SistemaCompras {
             valores.put(item.getKey(), valor);
             subtotal = subtotal.add(valor);
         }
-        pedido.setValoresPorSku(valores);
-        pedido.setSubtotal(subtotal);
-        pedido.setFrete(arredondar(fretePorComprador));
-        pedido.setTotal(arredondar(subtotal.add(fretePorComprador)));
-        return pedido;
+        return new Pedido(protocolo, compradorId, mercadoVencedor, itens, valores, subtotal, fretePorComprador);
     }
 
     private record CompraConfirmada(Cotador.CotacaoAvaliada cotacao, String protocolo) {}
