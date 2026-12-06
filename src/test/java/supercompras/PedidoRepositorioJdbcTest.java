@@ -64,11 +64,12 @@ public class PedidoRepositorioJdbcTest {
     public void salvarEBuscarPorComprador_retornaEscalaDoisEColecoesImutaveis() throws SQLException {
         Pedido pedido = PedidosDeTeste.pedidoCom(
                 "ana",
+                "PROTO-1",
+                "Mercado Teste",
                 Map.of("LEI-0001", 2, "ARR-0002", 1),
-                Map.of("LEI-0001", new BigDecimal("6"), "ARR-0002", new BigDecimal("4.5")));
-        pedido.setSubtotal(new BigDecimal("10.5"));
-        pedido.setFrete(new BigDecimal("2"));
-        pedido.setTotal(new BigDecimal("12.5"));
+                Map.of("LEI-0001", new BigDecimal("6"), "ARR-0002", new BigDecimal("4.5")),
+                new BigDecimal("10.5"),
+                new BigDecimal("2"));
 
         repositorio.salvar(pedido);
         assertTrue(conexaoReal.getAutoCommit());
@@ -104,11 +105,12 @@ public class PedidoRepositorioJdbcTest {
 
         Pedido pedido = PedidosDeTeste.pedidoCom(
                 "ana",
+                protocoloHostil,
+                mercadoHostil,
                 Map.of("LEI-0001", 3),
-                Map.of("LEI-0001", new BigDecimal("15.00")));
-        pedido.setId(protocoloHostil + "-ana");
-        pedido.setMercado(mercadoHostil);
-        pedido.setProtocolo(protocoloHostil);
+                Map.of("LEI-0001", new BigDecimal("15.00")),
+                new BigDecimal("10.00"),
+                new BigDecimal("1.00"));
 
         repositorio.salvar(pedido);
         repositorio.salvar(PedidosDeTeste.pedidoDe("bia"));

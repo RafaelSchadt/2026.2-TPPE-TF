@@ -2,9 +2,9 @@ package supercompras;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotSame;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
-import static supercompras.PedidosDeTeste.adulterar;
 import static supercompras.PedidosDeTeste.pedidoCom;
 import static supercompras.PedidosDeTeste.pedidoDe;
 
@@ -52,7 +52,7 @@ public class RepositorioEmMemoriaTest {
     }
 
     @Test
-    public void alterarPedidoDepoisDeSalvarNaoMudaOGuardado() {
+    public void alterarMapasDeEntradaDepoisDeSalvarNaoMudaOGuardado() {
         RepositorioEmMemoria repositorio = new RepositorioEmMemoria();
         Map<String, Integer> itensDoComprador = new HashMap<>(Map.of("LEI-0001", 2));
         Map<String, BigDecimal> valoresDoComprador = new HashMap<>(Map.of("LEI-0001", new BigDecimal("10.00")));
@@ -61,7 +61,6 @@ public class RepositorioEmMemoriaTest {
 
         itensDoComprador.put("LEI-0001", 999);
         valoresDoComprador.put("LEI-0001", new BigDecimal("0.01"));
-        adulterar(pedido);
 
         Pedido guardado = repositorio.buscarPorComprador("lud").get(0);
         assertEquals(Map.of("LEI-0001", 2), guardado.getItens());
@@ -71,14 +70,19 @@ public class RepositorioEmMemoriaTest {
     }
 
     @Test
-    public void alterarPedidoDevolvidoNaoMudaOGuardado() {
+    public void pedidoDevolvidoNaoPermiteAlterarColecoes() {
         RepositorioEmMemoria repositorio = new RepositorioEmMemoria();
         repositorio.salvar(pedidoDe("lud"));
 
         Pedido devolvido = repositorio.buscarPorComprador("lud").get(0);
         assertNotSame(devolvido, repositorio.buscarPorComprador("lud").get(0));
-        adulterar(devolvido);
-        adulterar(repositorio.getSalvos().get(0));
+
+        assertThrows(UnsupportedOperationException.class,
+                () -> devolvido.getItens().put("EXT-0001", 1));
+        assertThrows(UnsupportedOperationException.class,
+                () -> devolvido.getValoresPorSku().put("EXT-0001", new BigDecimal("1.00")));
+        assertThrows(UnsupportedOperationException.class,
+                () -> repositorio.getSalvos().clear());
 
         Pedido releitura = repositorio.buscarPorComprador("lud").get(0);
         assertEquals(new BigDecimal("11.00"), releitura.getTotal());

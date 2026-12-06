@@ -114,11 +114,11 @@ public class CompradorIdTest {
 
     @Test
     public void rejeitaDigitosELetrasDeOutrosAlfabetosUnicode() {
-        esperarInvalido("ab\u0661");   
-        esperarInvalido("\u0661ab");   
-        esperarInvalido("ab\u0967");   
-        esperarInvalido("ab\uff11");   
-        esperarInvalido("\uff41bc");   
+        esperarInvalido("ab\u0661");
+        esperarInvalido("\u0661ab");
+        esperarInvalido("ab\u0967");
+        esperarInvalido("ab\uff11");
+        esperarInvalido("\uff41bc");
     }
 
     @Test
