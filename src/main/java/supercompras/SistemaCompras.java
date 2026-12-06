@@ -15,6 +15,7 @@ public class SistemaCompras {
     private final Map<String, Map<String, Integer>> listas = new LinkedHashMap<>();
     private final Object trava = new Object();
     private static final String MSG_LISTA_REPETIDA = "Lista de compras ja enviada nesta rodada";
+    private static final String MSG_SEM_LISTAS = "Nenhuma lista pendente para fechar a rodada";
 
     public SistemaCompras(List<Mercado> mercados, PedidoRepositorio repo) {
         this.mercados = mercados;
@@ -49,7 +50,11 @@ public class SistemaCompras {
 
     public ResultadoRodada fecharRodada() {
         synchronized (trava) {
-            Map<String, Integer> lote = Lote.consolidar(listas.values());
+            if (listas.isEmpty()) {
+                throw new IllegalStateException(MSG_SEM_LISTAS);
+            }
+            Map<String, Map<String, Integer>> pendentes = new TreeMap<>(listas);
+            Map<String, Integer> lote = Lote.consolidar(pendentes.values());
 
             List<Cotador.CotacaoAvaliada> cotacoesValidas = Cotador.avaliar(mercados, lote);
             if (cotacoesValidas.isEmpty()) {
@@ -57,9 +62,9 @@ public class SistemaCompras {
             }
 
             CompraConfirmada compra = comprarComFailOver(lote, cotacoesValidas);
-            ResultadoRodada resultado = gerarESalvarPedidos(compra.cotacao(), compra.protocolo());
+            // RN-10: com a compra confirmada a rodada se encerra, mesmo se a persistencia falhar.
             listas.clear();
-            return resultado;
+            return gerarESalvarPedidos(compra.cotacao(), compra.protocolo(), pendentes);
         }
     }
 
@@ -88,13 +93,17 @@ public class SistemaCompras {
         throw new CompraNaoRealizadaException("Nenhum mercado aceitou a compra do lote.");
     }
 
-    private ResultadoRodada gerarESalvarPedidos(Cotador.CotacaoAvaliada vencedora, String protocolo) {
+    private ResultadoRodada gerarESalvarPedidos(
+            Cotador.CotacaoAvaliada vencedora,
+            String protocolo,
+            Map<String, Map<String, Integer>> pendentes) {
         String mercadoVencedor = vencedora.nomeMercado();
-        BigDecimal fretePorComprador = listas.isEmpty()
-                ? BigDecimal.ZERO
-                : vencedora.freteArredondado().divide(BigDecimal.valueOf(listas.size()), PRECISAO_DIVISAO);
+        BigDecimal fretePorComprador = vencedora.freteArredondado()
+                .divide(BigDecimal.valueOf(pendentes.size()), PRECISAO_DIVISAO);
         List<Pedido> pedidos = new ArrayList<>();
-        for (Map.Entry<String, Map<String, Integer>> entrada : listas.entrySet()) {
+        List<RuntimeException> falhas = new ArrayList<>();
+        // RN-10: pedidos em ordem crescente de comprador; uma falha nao interrompe as demais.
+        for (Map.Entry<String, Map<String, Integer>> entrada : pendentes.entrySet()) {
             Pedido pedido = montarPedido(
                     entrada.getKey(),
                     entrada.getValue(),
@@ -103,10 +112,29 @@ public class SistemaCompras {
                     vencedora.precosUnitarios(),
                     fretePorComprador);
             pedidos.add(pedido);
-            repo.salvar(pedido);
+            try {
+                repo.salvar(pedido);
+            } catch (RuntimeException falha) {
+                falhas.add(falha);
+            }
+        }
+        if (!falhas.isEmpty()) {
+            throw agregarFalhas(protocolo, mercadoVencedor, falhas);
         }
         // RN-09: totalLote é o total do mercado vencedor (RN-05), não a soma dos pedidos
         return new ResultadoRodada(mercadoVencedor, protocolo, vencedora.total(), pedidos);
+    }
+
+    private static PersistenciaException agregarFalhas(
+            String protocolo, String mercado, List<RuntimeException> falhas) {
+        PersistenciaException agregada = new PersistenciaException(
+                "Falha ao salvar pedidos da compra no mercado " + mercado
+                        + " (protocolo " + protocolo + ")",
+                falhas.get(0));
+        for (int i = 1; i < falhas.size(); i++) {
+            agregada.addSuppressed(falhas.get(i));
+        }
+        return agregada;
     }
 
     private Pedido montarPedido(
