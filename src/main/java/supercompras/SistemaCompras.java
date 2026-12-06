@@ -1,15 +1,13 @@
 package supercompras;
 
 import java.math.BigDecimal;
-import java.math.MathContext;
+import java.math.BigInteger;
 import java.math.RoundingMode;
 import java.util.*;
 
-// Orquestra o recebimento de listas, cotação, compra com fail-over e geração de pedidos.
+// Orquestra o recebimento de listas, cotação, compra com fail-over, rateio e geração de pedidos.
 public class SistemaCompras {
     private static final int CASAS_DECIMAIS = 2;
-    private static final MathContext PRECISAO_DIVISAO = MathContext.DECIMAL128;
-    private static final RoundingMode MODO_ARREDONDAMENTO = RoundingMode.HALF_UP;
     private final List<Mercado> mercados;
     private final PedidoRepositorio repo;
     private final Map<String, Map<String, Integer>> listas = new TreeMap<>();
@@ -64,12 +62,8 @@ public class SistemaCompras {
             CompraConfirmada compra = comprarComFailOver(lote, cotacoesValidas);
             // RN-10: com a compra confirmada a rodada se encerra, mesmo se a persistencia falhar.
             listas.clear();
-            return gerarESalvarPedidos(compra.cotacao(), compra.protocolo(), pendentes);
+            return gerarESalvarPedidos(lote, compra.cotacao(), compra.protocolo(), pendentes);
         }
-    }
-
-    private static BigDecimal arredondar(BigDecimal valor) {
-        return valor.setScale(CASAS_DECIMAIS, MODO_ARREDONDAMENTO);
     }
 
     private CompraConfirmada comprarComFailOver(
@@ -94,23 +88,54 @@ public class SistemaCompras {
     }
 
     private ResultadoRodada gerarESalvarPedidos(
+            Map<String, Integer> lote,
             Cotador.CotacaoAvaliada vencedora,
             String protocolo,
             Map<String, Map<String, Integer>> pendentes) {
         String mercadoVencedor = vencedora.nomeMercado();
-        BigDecimal fretePorComprador = vencedora.freteArredondado()
-                .divide(BigDecimal.valueOf(pendentes.size()), PRECISAO_DIVISAO);
+
+        Map<String, Map<String, BigInteger>> valoresPorComprador = new HashMap<>();
+        Map<String, BigInteger> subtotais = new HashMap<>();
+        for (String compradorId : pendentes.keySet()) {
+            valoresPorComprador.put(compradorId, new HashMap<>());
+            subtotais.put(compradorId, BigInteger.ZERO);
+        }
+
+        // RN-07: reparte o valor de cada linha do lote (HALF_EVEN) proporcionalmente a quantidade pedida
+        for (Map.Entry<String, Integer> linha : lote.entrySet()) {
+            String sku = linha.getKey();
+            BigInteger centavosDaLinha = emCentavos(
+                    valorDaLinha(vencedora.precosUnitarios().get(sku), linha.getValue()));
+            Map<String, BigInteger> quantidades = new HashMap<>();
+            for (Map.Entry<String, Map<String, Integer>> lista : pendentes.entrySet()) {
+                Integer quantidade = lista.getValue().get(sku);
+                if (quantidade != null) {
+                    quantidades.put(lista.getKey(), BigInteger.valueOf(quantidade));
+                }
+            }
+            Map<String, BigInteger> partes = Rateio.repartir(centavosDaLinha, quantidades);
+            for (Map.Entry<String, BigInteger> parte : partes.entrySet()) {
+                valoresPorComprador.get(parte.getKey()).put(sku, parte.getValue());
+                subtotais.merge(parte.getKey(), parte.getValue(), BigInteger::add);
+            }
+        }
+
+        // RN-07: reparte o frete proporcionalmente ao subtotal de cada comprador
+        Map<String, BigInteger> fretes = Rateio.repartir(emCentavos(vencedora.freteArredondado()), subtotais);
+
         List<Pedido> pedidos = new ArrayList<>();
         List<RuntimeException> falhas = new ArrayList<>();
         // RN-10: pedidos em ordem crescente de comprador; uma falha nao interrompe as demais.
         for (Map.Entry<String, Map<String, Integer>> entrada : pendentes.entrySet()) {
+            String compradorId = entrada.getKey();
             Pedido pedido = montarPedido(
-                    entrada.getKey(),
+                    compradorId,
                     entrada.getValue(),
                     mercadoVencedor,
                     protocolo,
-                    vencedora.precosUnitarios(),
-                    fretePorComprador);
+                    valoresPorComprador.get(compradorId),
+                    subtotais.get(compradorId),
+                    fretes.get(compradorId));
             pedidos.add(pedido);
             try {
                 repo.salvar(pedido);
@@ -123,6 +148,18 @@ public class SistemaCompras {
         }
         // RN-09: totalLote é o total do mercado vencedor (RN-05), não a soma dos pedidos
         return new ResultadoRodada(mercadoVencedor, protocolo, vencedora.total(), pedidos);
+    }
+
+    private static BigDecimal valorDaLinha(BigDecimal preco, int quantidade) {
+        return preco.multiply(BigDecimal.valueOf(quantidade)).setScale(CASAS_DECIMAIS, RoundingMode.HALF_EVEN);
+    }
+
+    private static BigInteger emCentavos(BigDecimal valor) {
+        return valor.setScale(CASAS_DECIMAIS).unscaledValue();
+    }
+
+    private static BigDecimal emReais(BigInteger centavos) {
+        return new BigDecimal(centavos, CASAS_DECIMAIS);
     }
 
     private static PersistenciaException agregarFalhas(
@@ -142,16 +179,21 @@ public class SistemaCompras {
             Map<String, Integer> itens,
             String mercadoVencedor,
             String protocolo,
-            Map<String, BigDecimal> precos,
-            BigDecimal fretePorComprador) {
-        BigDecimal subtotal = BigDecimal.ZERO;
+            Map<String, BigInteger> centavosPorSku,
+            BigInteger subtotal,
+            BigInteger frete) {
         Map<String, BigDecimal> valores = new HashMap<>();
-        for (Map.Entry<String, Integer> item : itens.entrySet()) {
-            BigDecimal valor = arredondar(precos.get(item.getKey()).multiply(BigDecimal.valueOf(item.getValue())));
-            valores.put(item.getKey(), valor);
-            subtotal = subtotal.add(valor);
+        for (Map.Entry<String, BigInteger> valor : centavosPorSku.entrySet()) {
+            valores.put(valor.getKey(), emReais(valor.getValue()));
         }
-        return new Pedido(protocolo, compradorId, mercadoVencedor, itens, valores, subtotal, fretePorComprador);
+        return new Pedido(
+                protocolo,
+                compradorId,
+                mercadoVencedor,
+                itens,
+                valores,
+                emReais(subtotal),
+                emReais(frete));
     }
 
     private record CompraConfirmada(Cotador.CotacaoAvaliada cotacao, String protocolo) {}

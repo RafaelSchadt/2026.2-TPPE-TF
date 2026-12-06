@@ -36,26 +36,27 @@ public class SistemaComprasCaracterizacaoTest {
         assertEquals(1, barato.getChamadasFrete());
 
         assertEquals(2, resultado.getPedidos().size());
+        // Subtotal ana = 20.00, Subtotal bia = 40.00 -> frete 4.00 repartido proporcionalmente: 1.33 e 2.67
         Pedido pedidoAna = resultado.getPedidos().get(0);
         assertEquals("PROTO-Barato-ana", pedidoAna.getId());
         assertEquals("ana", pedidoAna.getCompradorId());
         assertValorIgual("20.00", pedidoAna.getSubtotal());
-        assertValorIgual("2.00", pedidoAna.getFrete());
-        assertValorIgual("22.00", pedidoAna.getTotal());
+        assertValorIgual("1.33", pedidoAna.getFrete());
+        assertValorIgual("21.33", pedidoAna.getTotal());
 
         Pedido pedidoBia = resultado.getPedidos().get(1);
         assertEquals("PROTO-Barato-bia", pedidoBia.getId());
         assertEquals("bia", pedidoBia.getCompradorId());
         assertValorIgual("40.00", pedidoBia.getSubtotal());
-        assertValorIgual("2.00", pedidoBia.getFrete());
-        assertValorIgual("42.00", pedidoBia.getTotal());
+        assertValorIgual("2.67", pedidoBia.getFrete());
+        assertValorIgual("42.67", pedidoBia.getTotal());
 
         assertEquals(2, repo.quantidadeSalva());
         assertEquals(List.of("ana", "bia"), repo.getCompradoresNaOrdemSalva());
     }
 
     @Test
-    public void fecharRodada_divideFreteIgualmenteEOrdenaPedidosPorComprador() {
+    public void fecharRodada_reparteFreteProporcionalmenteEOrdenaPedidosPorComprador() {
         MercadoFalso mercado = MercadoFalso.precoUnico("Mercado", "10.00", "10.00");
         RepositorioEmMemoria repo = new RepositorioEmMemoria();
         SistemaCompras sistema = new SistemaCompras(List.of(mercado), repo);
@@ -65,11 +66,12 @@ public class SistemaComprasCaracterizacaoTest {
 
         ResultadoRodada resultado = sistema.fecharRodada();
 
+        // Subtotal ana = 10.00 (10%), Subtotal carlos = 90.00 (90%) -> frete 10.00 repartido em 1.00 e 9.00
         assertEquals("ana", resultado.getPedidos().get(0).getCompradorId());
         assertEquals("carlos", resultado.getPedidos().get(1).getCompradorId());
-        assertValorIgual("5.00", resultado.getPedidos().get(0).getFrete());
-        assertValorIgual("5.00", resultado.getPedidos().get(1).getFrete());
-        assertValorIgual("15.00", resultado.getPedidos().get(0).getTotal());
-        assertValorIgual("95.00", resultado.getPedidos().get(1).getTotal());
+        assertValorIgual("1.00", resultado.getPedidos().get(0).getFrete());
+        assertValorIgual("9.00", resultado.getPedidos().get(1).getFrete());
+        assertValorIgual("11.00", resultado.getPedidos().get(0).getTotal());
+        assertValorIgual("99.00", resultado.getPedidos().get(1).getTotal());
     }
 }
