@@ -69,6 +69,25 @@ public class FormatoResultadoTest {
     }
 
     @Test
+    public void deveMontarIdSemAlterarCompradorNemProtocoloComHifenEPonto() {
+        // '-' e '.' são válidos no compradorId (RN-01) e o protocolo vem do mercado
+        Mercado mercado = new MercadoComPrecosVariados(
+                "MercadoCentral",
+                "PROT-9-X",
+                Map.of("CAF-0001", new BigDecimal("15.00")),
+                new BigDecimal("6.00")
+        );
+        SistemaCompras sistema = new SistemaCompras(List.of(mercado), new RepositorioEmMemoriaStub());
+        sistema.receberLista("ana", Map.of("CAF-0001", 1));
+        sistema.receberLista("ana.b-c", Map.of("CAF-0001", 1));
+
+        ResultadoRodada resultado = sistema.fecharRodada();
+
+        List<String> ids = resultado.getPedidos().stream().map(Pedido::getId).toList();
+        assertEquals(List.of("PROT-9-X-ana", "PROT-9-X-ana.b-c"), ids);
+    }
+
+    @Test
     public void deveOrdenarPedidosPorCompradorIdEmOrdemCrescente() {
         Mercado mercado = new MercadoComPrecosVariados(
                 "SuperBom",
