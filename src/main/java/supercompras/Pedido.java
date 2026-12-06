@@ -31,17 +31,14 @@ public final class Pedido {
         this.compradorId = compradorId;
         this.mercado = mercado;
         this.id = protocolo + "-" + compradorId;
-        this.itens = itens == null ? Map.of() : Map.copyOf(itens);
-        this.valoresPorSku = copiarValores(valoresPorSku);
+        this.itens = Map.copyOf(Objects.requireNonNull(itens, "itens"));
+        this.valoresPorSku = copiarValores(Objects.requireNonNull(valoresPorSku, "valoresPorSku"));
         this.subtotal = arredondar(subtotal);
         this.frete = arredondar(frete);
         this.total = this.subtotal.add(this.frete);
     }
 
     private static Map<String, BigDecimal> copiarValores(Map<String, BigDecimal> valoresPorSku) {
-        if (valoresPorSku == null) {
-            return Map.of();
-        }
         Map<String, BigDecimal> copia = new HashMap<>();
         for (Map.Entry<String, BigDecimal> entrada : valoresPorSku.entrySet()) {
             copia.put(entrada.getKey(), arredondar(entrada.getValue()));
