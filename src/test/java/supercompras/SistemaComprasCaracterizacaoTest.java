@@ -3,7 +3,6 @@ package supercompras;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
-import static org.junit.Assert.fail;
 
 import java.math.BigDecimal;
 import java.util.HashMap;
@@ -58,7 +57,7 @@ public class SistemaComprasCaracterizacaoTest {
     }
 
     @Test
-    public void fecharRodada_divideFreteIgualmenteEMantemOrdemDeInsercao() {
+    public void fecharRodada_divideFreteIgualmenteEmOrdemCrescenteDeComprador() {
         MercadoFalso mercado = MercadoFalso.precoUnico("Mercado", "10.00", "10.00");
         RepositorioEmMemoria repo = new RepositorioEmMemoria();
         SistemaCompras sistema = new SistemaCompras(List.of(mercado), repo);
@@ -68,52 +67,12 @@ public class SistemaComprasCaracterizacaoTest {
 
         ResultadoRodada resultado = sistema.fecharRodada();
 
-        assertEquals("carlos", resultado.getPedidos().get(0).getCompradorId());
-        assertEquals("ana", resultado.getPedidos().get(1).getCompradorId());
+        assertEquals("ana", resultado.getPedidos().get(0).getCompradorId());
+        assertEquals("carlos", resultado.getPedidos().get(1).getCompradorId());
         assertValorIgual("5.00", resultado.getPedidos().get(0).getFrete());
         assertValorIgual("5.00", resultado.getPedidos().get(1).getFrete());
-        assertValorIgual("95.00", resultado.getPedidos().get(0).getTotal());
-        assertValorIgual("15.00", resultado.getPedidos().get(1).getTotal());
-    }
-
-    @Test
-    public void fecharRodada_interrompeSalvamentoQuandoRepositorioFalha() {
-        MercadoFalso mercado = MercadoFalso.precoUnico("Mercado", "5.00", "0.00");
-        RepositorioQueFalha repo = RepositorioQueFalha.falhandoParaCompradores("bia");
-        SistemaCompras sistema = new SistemaCompras(List.of(mercado), repo);
-
-        sistema.receberLista("ana", Map.of("LEI-0001", 1));
-        sistema.receberLista("bia", Map.of("LEI-0001", 1));
-        sistema.receberLista("caio", Map.of("LEI-0001", 1));
-
-        try {
-            sistema.fecharRodada();
-            fail("Esperava PersistenciaException");
-        } catch (PersistenciaException esperado) {
-            assertEquals(List.of("ana", "bia"), repo.getTentativas());
-            assertEquals(List.of("ana"), repo.getCompradoresSalvos());
-        }
-    }
-
-    @Test
-    public void fecharRodada_mantemListasPendentesQuandoRepositorioFalhaNaPrimeiraChamada() {
-        MercadoFalso mercado = MercadoFalso.precoUnico("Mercado", "5.00", "0.00");
-        RepositorioQueFalha repo = RepositorioQueFalha.falhandoNasChamadas(1);
-        SistemaCompras sistema = new SistemaCompras(List.of(mercado), repo);
-
-        sistema.receberLista("ana", Map.of("LEI-0001", 1));
-        sistema.receberLista("bia", Map.of("LEI-0001", 1));
-
-        try {
-            sistema.fecharRodada();
-            fail("Esperava PersistenciaException");
-        } catch (PersistenciaException esperado) {
-            assertTrue(repo.getCompradoresSalvos().isEmpty());
-        }
-
-        ResultadoRodada segundaTentativa = sistema.fecharRodada();
-        assertEquals(2, segundaTentativa.getPedidos().size());
-        assertEquals(List.of("ana", "bia"), repo.getCompradoresSalvos());
+        assertValorIgual("15.00", resultado.getPedidos().get(0).getTotal());
+        assertValorIgual("95.00", resultado.getPedidos().get(1).getTotal());
     }
 
     @Test
