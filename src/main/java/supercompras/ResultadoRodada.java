@@ -1,13 +1,11 @@
 package supercompras;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.List;
 import java.util.Objects;
 
 public final class ResultadoRodada {
     private static final int CASAS_DECIMAIS = 2;
-    private static final RoundingMode MODO_ARREDONDAMENTO = RoundingMode.HALF_UP;
 
     private final String mercadoVencedor;
     private final String protocolo;
@@ -17,8 +15,8 @@ public final class ResultadoRodada {
     ResultadoRodada(String mercadoVencedor, String protocolo, BigDecimal totalLote, List<Pedido> pedidos) {
         this.mercadoVencedor = mercadoVencedor;
         this.protocolo = protocolo;
-        this.totalLote = Objects.requireNonNull(totalLote, "totalLote")
-                .setScale(CASAS_DECIMAIS, MODO_ARREDONDAMENTO);
+        // o Cotador já entrega escala 2 (RN-05); sem modo, valor fora disso falha em vez de arredondar
+        this.totalLote = Objects.requireNonNull(totalLote, "totalLote").setScale(CASAS_DECIMAIS);
         // a ordem por comprador (RN-09) vem do TreeMap de pendentes, a mesma em que foram salvos (RN-10)
         this.pedidos = List.copyOf(Objects.requireNonNull(pedidos, "pedidos"));
     }
