@@ -2,7 +2,6 @@ package supercompras;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 
@@ -20,9 +19,8 @@ public final class ResultadoRodada {
         this.protocolo = protocolo;
         this.totalLote = Objects.requireNonNull(totalLote, "totalLote")
                 .setScale(CASAS_DECIMAIS, MODO_ARREDONDAMENTO);
-        this.pedidos = List.copyOf(Objects.requireNonNull(pedidos, "pedidos").stream()
-                .sorted(Comparator.comparing(Pedido::getCompradorId))
-                .toList());
+        // a ordem por comprador (RN-09) vem do TreeMap de pendentes, a mesma em que foram salvos (RN-10)
+        this.pedidos = List.copyOf(Objects.requireNonNull(pedidos, "pedidos"));
     }
 
     public String getMercadoVencedor() { return mercadoVencedor; }
