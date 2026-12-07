@@ -23,18 +23,18 @@
 ### 2.1. Antes (legado)
 
 <p align="center">
-<a href="assets/diagrama-classes-legado.pdf"><img src="assets/diagrama-legado.png" alt="Diagrama de classes do sistema legado" width="800"></a>
+<a href="docs/assets/diagrama-classes-legado.pdf"><img src="docs/assets/diagrama-legado.png" alt="Diagrama de classes do sistema legado" width="800"></a>
 </p>
-<p align="center"><em>Figura 1 – Diagrama de classes do sistema legado (<a href="assets/diagrama-classes-legado.pdf">abrir PDF</a>)</em></p>
+<p align="center"><em>Figura 1 – Diagrama de classes do sistema legado (<a href="docs/assets/diagrama-classes-legado.pdf">abrir PDF</a>)</em></p>
 
 O sistema era quase todo aglutinado em uma única classe chamada `SistemaCompras`, que por sua vez fazia todas as operações com um único método gigante chamado `fecharRodada()`. Com ele a classe agrupava as listas, cotava os mercados, escolhia o vencedor, comprava, dividia e salvava. Ela usava `double` para dinheiro, campos públicos, estado estático (`contador`) e `null` como sinal. Também não validava nenhuma entrada e engolia exceções com `catch (Throwable)`. Já `PedidoRepositorioJdbc` concatenava dados no SQL (injeção de SQL) e deixava `Statement` e `ResultSet` abertos. Por fim, `Pedido` e `ResultadoRodada` eram mutáveis e entregavam suas coleções internas direto para quem chamava.
 
 ### 2.2. Depois (refatorado)
 
 <p align="center">
-<a href="assets/diagrama-classes.pdf"><img src="assets/diagrama-final.png" alt="Diagrama de classes do sistema refatorado" width="800"></a>
+<a href="docs/assets/diagrama-classes.pdf"><img src="docs/assets/diagrama-final.png" alt="Diagrama de classes do sistema refatorado" width="800"></a>
 </p>
-<p align="center"><em>Figura 2 – Diagrama de classes do sistema refatorado (<a href="assets/diagrama-classes.pdf">abrir PDF</a>)</em></p>
+<p align="center"><em>Figura 2 – Diagrama de classes do sistema refatorado (<a href="docs/assets/diagrama-classes.pdf">abrir PDF</a>)</em></p>
 
 A API pública congelada (`SistemaCompras`, `Pedido`, `ResultadoRodada`, `PedidoRepositorioJdbc`, `Mercado` e exceções) foi preservada como fachada e contrato externo, enquanto as responsabilidades internas foram separadas em componentes coesos, imutáveis e com barricadas na fronteira:
 
