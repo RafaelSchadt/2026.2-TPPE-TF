@@ -1,4 +1,4 @@
-# <div align="center"> Relatório - Equipe Malcheirosos</div>
+<h1 align="center">Relatório - Equipe Malcheirosos</h1>
 
 ## 1. Integrantes do Grupo
 
@@ -14,25 +14,27 @@
 | Rodrigo Ferreira do Amaral          | 231011810 | [@rodrigoFAmaral](https://github.com/rodrigoFAmaral) |
 | Yan Matheus Santa Brigida de Aguiar | 231038303 | [@Yanmatheus0812](https://github.com/Yanmatheus0812) |
 
-<div align="center"> Tabela 1 </div>
+<p align="center"><em>Tabela 1 – Integrantes do grupo</em></p>
 
 </div>
 
-## 1. Visão geral da arquitetura
+## 2. Visão geral da arquitetura
 
-### 1. Antes (legado):
+### 2.1. Antes (legado)
+
+<p align="center">
+<a href="assets/diagrama-classes-legado.pdf"><img src="assets/diagrama-legado.png" alt="Diagrama de classes do sistema legado" width="800"></a>
+</p>
+<p align="center"><em>Figura 1 – Diagrama de classes do sistema legado (<a href="assets/diagrama-classes-legado.pdf">abrir PDF</a>)</em></p>
 
 O sistema era quase todo aglutinado em uma única classe chamada `SistemaCompras`, que por sua vez fazia todas as operações com um único método gigante chamado `fecharRodada()`. Com ele a classe agrupava as listas, cotava os mercados, escolhia o vencedor, comprava, dividia e salvava. Ela usava `double` para dinheiro, campos públicos, estado estático (`contador`) e `null` como sinal. Também não validava nenhuma entrada e engolia exceções com `catch (Throwable)`. Já `PedidoRepositorioJdbc` concatenava dados no SQL (injeção de SQL) e deixava `Statement` e `ResultSet` abertos. Por fim, `Pedido` e `ResultadoRodada` eram mutáveis e entregavam suas coleções internas direto para quem chamava.
 
-<div align="center">
+### 2.2. Depois (refatorado)
 
-<img src="assets/diagrama-legado.png" alt="Diagrama do sistema legado" width="800">
-
-<div align="center"> Figura 1 </div>
-
-</div>
-
-### 2. Depois (arquitetura refatorada):
+<p align="center">
+<a href="assets/diagrama-classes.pdf"><img src="assets/diagrama-final.png" alt="Diagrama de classes do sistema refatorado" width="800"></a>
+</p>
+<p align="center"><em>Figura 2 – Diagrama de classes do sistema refatorado (<a href="assets/diagrama-classes.pdf">abrir PDF</a>)</em></p>
 
 A API pública congelada (`SistemaCompras`, `Pedido`, `ResultadoRodada`, `PedidoRepositorioJdbc`, `Mercado` e exceções) foi preservada como fachada e contrato externo, enquanto as responsabilidades internas foram separadas em componentes coesos, imutáveis e com barricadas na fronteira:
 
@@ -41,7 +43,7 @@ A API pública congelada (`SistemaCompras`, `Pedido`, `ResultadoRodada`, `Pedido
 * **Rateio, compra e saída imutável (`Rateio`, `Pedido`, `ResultadoRodada`):** `Rateio` aplica o método do maior resto em centavos (`BigInteger`) por SKU e frete com desempate alfabético (`RN-07`); `SistemaCompras` coordena a compra com *fail-over* sem repetir mercados (`RN-08`), encerra a rodada antes da gravação e agrega eventuais falhas parciais em `PersistenciaException` (`RN-10`), devolvendo `Pedido` e `ResultadoRodada` totalmente imutáveis com valores monetários em escala 2 (`RN-09`, `RN-12`).
 * **Persistência segura (`PedidoRepositorioJdbc`):** utiliza consultas parametrizadas (`PreparedStatement`), `try-with-resources`, transações atômicas com restauração garantida do `autocommit` e preservação da conexão externa (`RN-11`, `RN-12`).
 
-## 2. Code smells e refatorações
+## 3. Code smells e refatorações
 
 <div align="center">
 
@@ -62,11 +64,11 @@ A API pública congelada (`SistemaCompras`, `Pedido`, `ResultadoRodada`, `Pedido
 | SM-13 | Vazamento de recursos (`Resource Leak`)                                                 | `Statement`, `PreparedStatement` e `ResultSet` não são fechados corretamente em `PedidoRepositorioJdbc`                                                                                                   | Fechar todos os recursos em `try-with-resources`, inclusive em caminhos de falha                                                                    | `PedidoRepositorioJdbcTest` (`construtor_criaEsquemaFechaStatementENaoFechaConexao`, `buscarPorComprador_fechaResultSetEPreparedStatementMesmoComExcecaoNaLeitura`, `salvar_falhaAoInserirItemFazRollbackSemDeixarPedidoOrfao`) | `6bf2339`                                  |
 | SM-14 | Tratamento de falhas de banco incompleto (`Incomplete Database Transaction`)            | `PedidoRepositorioJdbc.salvar()` não restaura o `autocommit`, não usa transação explícita e engole SQLExceptions (`src/main/java/supercompras/PedidoRepositorioJdbc.java:27-39`)                          | Usar transação, `try-with-resources`, restauração do `autocommit` e `PersistenciaException` com causa (`Extract Method`, `Encapsulate Transaction`) | `PedidoRepositorioJdbcTest` (`salvar_idDuplicadoLancaPersistenciaExceptionComCausaERestauraAutoCommit`, `salvar_falhaAoInserirItemFazRollbackSemDeixarPedidoOrfao`, `salvar_falhaNoCommitFazRollbackERestauraAutoCommit`, `salvar_preservaAutoCommitFalseAposSucesso`, `salvar_preservaAutoCommitFalseAposFalha`) | `6bf2339`                                  |
 
-<div align="center"> Tabela 2 </div>
+<p align="center"><em>Tabela 2 – Code smells e refatorações</em></p>
 
 </div>
 
-## 3. TDD: regra por regra
+## 4. TDD: regra por regra
 
 <div align="center">
 
@@ -85,11 +87,11 @@ A API pública congelada (`SistemaCompras`, `Pedido`, `ResultadoRodada`, `Pedido
 | RN-11 | `LogSeguroTest` (utilitário de logs); `CotacaoTest` (log sanitizado em 1 linha na desqualificação de mercado); `PedidoRepositorioJdbcTest` (SQL parametrizado, dados literais e validação RN-01 em `buscarPorComprador`) | `aa99915`, `31faaec`, `7444122` | `57b1cfd`, `6bf2339`, `06d5e08` | `b1d2fb4` (`Extract Class`: uso de `LogSeguro.mercadoDesqualificado` movido para `Cotador`) |
 | RN-12 | `PedidoRepositorioJdbcTest` (parte JDBC: esquema no construtor, transação com `rollback` e restauração de `autocommit`, `try-with-resources`, preservação da conexão, `PersistenciaException` com causa inclusive para ID duplicado por violação de PK, escala 2 e coleções imutáveis na leitura). `ImutabilidadeDoResultadoTest` (parte de saída: `getPedidos()`, `getItens()` e `getValoresPorSku()` atacados direto e pelas visões, mapa do comprador alterado depois da rodada) | `31faaec`, `ce9f5bd` | `6bf2339` | `bca8a85`, `d09cf59`, `bb4e120` (etapa 4.3, `Pedido`/`ResultadoRodada`: mapa nulo falha em vez de virar vazio; saem a ordenação repetida e o `HALF_UP` do `totalLote`) |
 
-<div align="center"> Tabela 3 </div>
+<p align="center"><em>Tabela 3 – Ciclo TDD por regra de negócio</em></p>
 
 </div>
 
-## 4. Defesas: técnica, lugar, ataque e teste
+## 5. Defesas: técnica, lugar, ataque e teste
 
 <div align="center">
 
@@ -108,43 +110,43 @@ A API pública congelada (`SistemaCompras`, `Pedido`, `ResultadoRodada`, `Pedido
 | Log seguro | `LogSeguro` (`rejeicaoDeEntrada`, `mercadoDesqualificado`, `valorExterno`) usado em `SistemaCompras.receberLista` e `Cotador.avaliarMercado` | Entrada bruta no log e *log injection* (`\r\n`, `U+2028`) em valores de sistemas externos (como `mercado.nome()`) | `LogSeguroTest` (`nomeDeMercadoComQuebraDeLinhaNaoForjaOutraLinha`, `separadoresUnicodeDeLinhaSaoSubstituidos`, `nomeMuitoLongoETruncado`), `SistemaComprasReceberListaTest` (`skuInvalidoGeraUmWarningSemEntradaBruta`) e `CotacaoTest` (`logDeDesqualificacaoSanitizaQuebrasDeLinhaDoNomeDoMercado`, `desqualificaMercadoComNomeNuloOuEmBrancoERegistraLog`) | Motivos fixos (enum) perdem detalhe; truncar em 40 pontos de código perde parte do nome |
 | Tratamento seletivo de exceções (não capturar `Error`) | `Cotador.avaliarMercado` (`catch (MercadoIndisponivelException)` e `catch (RuntimeException)`, incluindo leitura protegida de `mercado.nome()`) | Impede que falhas de um mercado derrubem a rodada sem engolir erros graves da JVM (`Error`), evitando mascarar `OutOfMemoryError` ou `AssertionError` | `CotacaoTest` (`errorNaCotacaoJamaisEhCapturadoEPropaga`, `errorNoFreteJamaisEhCapturadoEPropaga`, `desqualificaMercadoQueLancaRuntimeExceptionNoNome`, `desqualificaMercadoIndisponivelOuComRuntimeNaCotacaoENoFreteERegistraLog`) | Exige disciplina para não usar `catch (Throwable)` ou `catch (Exception)` amplo |
 
-<div align="center"> Tabela 4 </div>
+<p align="center"><em>Tabela 4 – Técnicas defensivas aplicadas</em></p>
 
 </div>
 
-## 5. Onde NÃO aplicamos defesa (e por quê)
+## 6. Onde NÃO aplicamos defesa (e por quê)
 
 1. **Chaves extras no mapa de preços devolvido pelos mercados (`Cotador.filtrarECopiarPrecos`):** Em vez de rejeitar ou lançar exceção quando um mercado devolve SKUs que não foram pedidos no lote (inclusive com preços inválidos), o sistema simplesmente ignora chaves ausentes no lote (`RN-04`). Rejeitar chaves extras acoplaria o sistema ao formato interno do catálogo de cada mercado e quebraria compatibilidade com fornecedores que devolvem tabelas completas de preços.
 2. **Erros graves da JVM (`java.lang.Error` em `Cotador` e `SistemaCompras`):** Diferente do legado (que capturava `Throwable`), decidimos explicitamente **não** capturar `Error` (como `OutOfMemoryError`, `StackOverflowError` ou `AssertionError`). Falhas da máquina virtual não são falhas recuperáveis de negócio de um mercado externo; engoli-las mascararia bugs críticos ou exaustão de recursos durante a execução.
 3. **Ciclo de vida da `java.sql.Connection` em `PedidoRepositorioJdbc`:** O repositório **não** fecha a conexão recebida no construtor, nem valida o estado do pool externo (`RN-12`). Como a conexão é injetada por quem instancia o repositório, fechá-la internamente inviabilizaria transações maiores controladas pelo chamador ou o reuso da mesma conexão H2 em memória entre múltiplas operações.
 4. **Revalidação de formato de SKU/quantidade dentro de `Lote`, `Rateio` e construtores internos:** Uma vez que `CompradorId` e `ListaCompras` atuam como barricada na entrada (`receberLista`), os componentes internos do núcleo (`Lote.consolidar`, `Rateio.repartir`) não repetem regex ou checagens de intervalo de entrada, utilizando apenas `assert` para invariantes de programação (`-ea`). Duplicar validações de entrada no núcleo aumentaria a complexidade ciclomática e o custo de execução sem ganho real de segurança.
 
-## 6. Decisões difíceis e divergências do grupo
+## 7. Decisões difíceis e divergências do grupo
 
 1. **Falha de persistência + nova `fecharRodada()` (`RN-10`):** A rodada é encerrada assim que a compra é confirmada no mercado, antes de gravar os pedidos no banco. Consumir as listas nesse ponto evita uma rodada "meio aberta" quando a persistência falha. A consequência escolhida é que uma nova chamada a `fecharRodada()` após falha de persistência lança `IllegalStateException` (as listas **não** ficam pendentes), e a reconciliação manual utiliza o protocolo e o nome do mercado registrados na `PersistenciaException`. A alternativa de manter as listas pendentes para retentativa foi descartada porque duplicaria a compra externa ou colidiria com a chave primária dos pedidos já salvos com sucesso.
 2. **Cálculo do rateio em centavos inteiros com `BigInteger` (`Rateio` / `RN-07`):** Avaliamos implementar o método do maior resto usando `BigDecimal` com divisões decimais, mas concluímos que divisões sucessivas poderiam introduzir dízimas e desvios de arredondamento antes da distribuição das sobras. Optamos por converter cada linha do lote e o frete para centavos inteiros (`BigInteger` via `unscaledValue()`) e usar `divideAndRemainder`, garantindo aritmética inteira exata sem risco de *overflow* de `long` em lotes de valor elevado e com conservação rigorosa dos centavos.
 3. **Controle de tentativas no *fail-over* por identidade de referência (`IdentityHashMap` / `RN-08`):** Para cumprir a regra de nunca tentar comprar duas vezes do mesmo mercado caso a lista passada ao construtor contenha referências duplicadas, discutimos filtrar por `nome()` versus identidade de objeto. Optamos por `Collections.newSetFromMap(new IdentityHashMap<>())` em `comprarComFailOver` para não depender de `equals`/`hashCode` sobrescritos por implementações externas de `Mercado` e para evitar descartar dois objetos de mercado distintos que eventualmente tenham nomes parecidos.
 
-## 7. Limitações conhecidas
+## 8. Limitações conhecidas
 
 1. **Ausência de *timeout* nas chamadas a `Mercado`:** O contrato da interface `Mercado` é síncrono e o projeto limita-se às bibliotecas padrão do JDK 17 sem pool de threads configurado em `SistemaCompras`. Se um mercado externo travar indefinidamente dentro de `cotarPrecosUnitarios`, `frete` ou `comprar`, a thread chamadora de `fecharRodada()` ficará bloqueada.
 2. **Contenção de concorrência durante `fecharRodada()`:** O monitor privado (`synchronized (trava)`) garante atomicidade e segurança entre `receberLista` e `fecharRodada`, mas mantém o bloqueio ativo durante toda a comunicação com os mercados e com o banco de dados, fazendo com que novos compradores aguardem o término completo do fechamento da rodada.
 3. **Limite de `Integer` na soma de quantidades por SKU (`Lote.consolidar`):** Como o contrato público expõe o lote como `Map<String, Integer>`, se milhares de compradores pedirem a quantidade máxima (`999`) do mesmo SKU na mesma rodada, `Integer::sum` pode sofrer *overflow* (ultrapassando `Integer.MAX_VALUE`).
 
-## 8. Quem fez o quê
+## 9. Quem fez o quê
 
 <div align="center">
 
 | Integrante                                       | Principais contribuições (commits, testes, partes do código)                                                                                                                                                                                                                                    |
 | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [Rafael Schadt](https://github.com/RafaelSchadt) | Criação e estruturação inicial do repositório do grupo; implementação do Lote (`RN-03`, etapa 3.1) em coautoria com Amanda: `Lote` e `LoteTest` (`72e0d74`, `0e7ecea`); implementação completa da Cotação nos mercados, propagação seletiva de `Error` e sanitização de logs de desqualificação (`RN-04`, `RN-11`, `SM-08`, `SM-09`, `SM-11`, etapa 3.2): `Cotador` e `CotacaoTest` (`7444122`, `06d5e08`, `b1d2fb4`); resolução de conflitos e integração final da `RN-07` (`Rateio`) na `develop`, além da consolidação e redação final das seções arquiteturais e defensivas do `RELATORIO.md`. |
-| [Othavio Bolzan](https://github.com/bolzanMGB)   | Clonagem do repositório template; Criação da readme; Refatoração Base — 2ª metade (etapa 1.5): migração de `double` para `BigDecimal` e remoção de números mágicos (`892c4b1`, `a1e7166`, `47436f4`, `3789782`, `71b1a81`); Encerramento da rodada e agregação de falhas de persistência (etapa 5.2, RN-10): `SistemaCompras`, `EncerramentoRodadaPersistenciaTest` (`e4c1833`, `e1828ef`). |
+| [Othavio Bolzan](https://github.com/bolzanMGB)   | Clonagem do repositório template; Criação da readme; Refatoração Base — 2ª metade (etapa 1.5): migração de `double` para `BigDecimal` e remoção de números mágicos (`892c4b1`, `a1e7166`, `47436f4`, `3789782`, `71b1a81`); Encerramento da rodada e agregação de falhas de persistência (etapa 5.2, RN-10): `SistemaCompras`, `EncerramentoRodadaPersistenciaTest` (`e4c1833`, `e1828ef`); Criação do diagrama refatorado. |
 | [Amanda Lima](https://github.com/mandicrz) | Dublês de repositório (etapa 1.2): `RepositorioEmMemoria`, `RepositorioQueFalha`, `PedidosDeTeste` e os testes `RepositorioEmMemoriaTest` e `RepositorioQueFalhaTest`; Lote RN-03 (etapa 3.1), em coautoria com Rafael: `Lote` e `LoteTest` (`72e0d74`, `0e7ecea`); Fracionamento pelo método do maior resto RN-07 (etapa 4.1): `Rateio` e `FracionamentoTest` (`1d45508`, `b101d78`, `f0bd2e5`, `7371e21`, `d28b5df`); RN-12 saída (etapa 4.3), em coautoria com Davi: testes vermelhos `ImutabilidadeDoResultadoTest` (`ce9f5bd`); RN-09: ordenação dos pedidos por comprador (`bb17933`) e saída da caracterização da ordem de inserção (`af4e0a3`); integração do PR #12 na `develop`: resolução de conflito (`acc709a`) e saída das caracterizações substituídas pelas RN 4, 5, 6, 8 e 9 (`0012ce9`); Refatoração da RN-12 (etapa 4.3), em coautoria com Davi: `Pedido` e `ResultadoRodada` (`bca8a85`, `d09cf59`, `bb4e120`). |
 | [Ludmila Nunes](https://github.com/ludmilaaysha) | Dublês de mercado (etapa 1.2): `MercadoFalso` e `MercadoHostil` e seus testes; Logging seguro (etapa 2.1, RN-11): `LogSeguro` e `LogSeguroTest` (`aa99915`, `57b1cfd`); Validação de lista RN-02 - 2ª metade (etapa 2.3): integração em `SistemaCompras.receberLista` (atomicidade, log `WARNING`, lista repetida, lock), `SistemaComprasReceberListaTest` e remoção de 3 caracterizações obsoletas (`266ddc4`, `0e3212f`, `3d49bfe`) |
-| [Yan Aguiar](https://github.com/Yanmatheus0812)  | Refatoração Base — 1ª metade (etapa 1.5): remoção de estado estático `contador`, encapsulamento de campos públicos em `SistemaCompras` e `ResultadoRodada` e decomposição de `fecharRodada()` com `Extract Method`; Validação de comprador RN-01 (etapa 2.2): `CompradorId` e `CompradorIdTest`; Validação de lista RN-02 — 1ª metade (etapa 2.3): `ListaCompras` e `ListaComprasTest` com cópia defensiva TOCTOU (`dbbfa27`, `345b879`, `76fa2c1`, `1d72908`, `a49c9ae`, `2cdbaa3`). |
+| [Yan Aguiar](https://github.com/Yanmatheus0812)  | Refatoração Base — 1ª metade (etapa 1.5): remoção de estado estático `contador`, encapsulamento de campos públicos em `SistemaCompras` e `ResultadoRodada` e decomposição de `fecharRodada()` com `Extract Method`; Validação de comprador RN-01 (etapa 2.2): `CompradorId` e `CompradorIdTest`; Validação de lista RN-02 — 1ª metade (etapa 2.3): `ListaCompras` e `ListaComprasTest` com cópia defensiva TOCTOU (`dbbfa27`, `345b879`, `76fa2c1`, `1d72908`, `a49c9ae`, `2cdbaa3`); Criação do diagrama refatorado.|
 | [Rodrigo Amaral](https://github.com/rodrigoFAmaral) | Testes de caracterização do legado (etapa 1.3): `SistemaComprasCaracterizacaoTest` e `PedidoRepositorioJdbcCaracterizacaoTest`; Repositório JDBC seguro e transacional (etapa 5.1, RN-11 SQL e RN-12): `PedidoRepositorioJdbc`, `PedidoRepositorioJdbcTest`, `ConexaoEspia` e limpeza de caracterizações obsoletas (`31faaec`, `6bf2339`); Encerramento da rodada e agregação de falhas de persistência (etapa 5.2, RN-10): `SistemaCompras`, `EncerramentoRodadaPersistenciaTest` (`e4c1833`, `e1828ef`). |
 | [Davi do Egito](https://github.com/daviegito) | Compra com fail-over e blindagem de mapas RN-08: testes vermelhos `CompraEFailOverTest` (`695f262`) e implementação com preservação de pendentes (`5459b1b`); cálculo HALF_EVEN linha a linha por SKU e frete e desempate por menor `nome()` RN-05/RN-06: testes `TotalEDesempateTest` (`56cb338`), implementação (`bcd55f0`) e refatoração (`4e4e963`); CI: workflow de build/teste (`.github/workflows/ci.yml`, `80626d4`, `6834876`); resultado e formato da rodada RN-09: testes de escala, formato e ordenação (`FormatoResultadoTest`, `111e278`, em coautoria com Amanda), refatoração para `Pedido`/`ResultadoRodada` imutáveis com totais derivados e coleções defensivas (`d960f0a`) e integração com a `develop` (`7ad3cec`, `8dc535c`). |
 
-<div align="center"> Tabela 5 </div>
+<p align="center"><em>Tabela 5 – Contribuições por integrante</em></p>
 
 </div>
