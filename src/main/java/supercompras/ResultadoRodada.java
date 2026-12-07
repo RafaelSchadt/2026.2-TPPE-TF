@@ -2,8 +2,11 @@ package supercompras;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Objects;
 
-public class ResultadoRodada {
+public final class ResultadoRodada {
+    private static final int CASAS_DECIMAIS = 2;
+
     private final String mercadoVencedor;
     private final String protocolo;
     private final BigDecimal totalLote;
@@ -12,8 +15,10 @@ public class ResultadoRodada {
     ResultadoRodada(String mercadoVencedor, String protocolo, BigDecimal totalLote, List<Pedido> pedidos) {
         this.mercadoVencedor = mercadoVencedor;
         this.protocolo = protocolo;
-        this.totalLote = totalLote;
-        this.pedidos = pedidos;
+        // o Cotador já entrega escala 2 (RN-05); sem modo, valor fora disso falha em vez de arredondar
+        this.totalLote = Objects.requireNonNull(totalLote, "totalLote").setScale(CASAS_DECIMAIS);
+        // a ordem por comprador (RN-09) vem do TreeMap de pendentes, a mesma em que foram salvos (RN-10)
+        this.pedidos = List.copyOf(Objects.requireNonNull(pedidos, "pedidos"));
     }
 
     public String getMercadoVencedor() { return mercadoVencedor; }
