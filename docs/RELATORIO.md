@@ -22,17 +22,35 @@
 
 ### 1. Antes (legado):
 
-O sistema era quase todo aglutinado em uma única classe chamada `SistemaCompras`, que por sua vez fazia todas as operações com um único método gigante chamado `fecharRodada()`. Com ele a classe agrupava as listas, cotava os mercados, escolhia o vencedor, comprava, dividia e salvava. Ela usava `double` para dinheiro, campos públicos, estado estático (`contador`) e `null` como sinal. Também não validava nenhuma entrada e engolia exceções com `catch (Throwable)`. Já `PedidoRepositorioJdbc` concatenava dados no SQL (injeção de SQL) e deixava `Statement` e `ResultSet` abertos. Por fim, `Pedido` e `ResultadoRodada` eram mutáveis e entregavam suas coleções internas direto para quem chamava.
-
 <div align="center">
 
-<img src="assets/diagrama-legado.png" alt="Diagrama do sistema legado" width="800">
+<a href="assets/diagrama-legado.pdf">
+    <img src="assets/diagrama-legado.png"
+         alt="Diagrama do sistema legado"
+         width="800">
+</a>
 
-<div align="center"> Figura 1 </div>
+<p>Figura 1 – Diagrama do sistema legado</p>
 
 </div>
 
-### 2. Depois (arquitetura refatorada):
+O sistema era quase todo aglutinado em uma única classe chamada `SistemaCompras`, que por sua vez fazia todas as operações com um único método gigante chamado `fecharRodada()`. Com ele a classe agrupava as listas, cotava os mercados, escolhia o vencedor, comprava, dividia e salvava. Ela usava `double` para dinheiro, campos públicos, estado estático (`contador`) e `null` como sinal. Também não validava nenhuma entrada e engolia exceções com `catch (Throwable)`. Já `PedidoRepositorioJdbc` concatenava dados no SQL (injeção de SQL) e deixava `Statement` e `ResultSet` abertos. Por fim, `Pedido` e `ResultadoRodada` eram mutáveis e entregavam suas coleções internas direto para quem chamava.
+
+
+
+### 2. Depois (refatorado):
+
+<div align="center">
+
+<a href="assets/diagrama-final.pdf">
+    <img src="assets/diagrama-final.png"
+         alt="Diagrama do sistema refatorado"
+         width="800">
+</a>
+
+<p>Figura 2 – Diagrama do sistema refatorado</p>
+
+</div>
 
 A API pública congelada (`SistemaCompras`, `Pedido`, `ResultadoRodada`, `PedidoRepositorioJdbc`, `Mercado` e exceções) foi preservada como fachada e contrato externo, enquanto as responsabilidades internas foram separadas em componentes coesos, imutáveis e com barricadas na fronteira:
 
@@ -138,10 +156,10 @@ A API pública congelada (`SistemaCompras`, `Pedido`, `ResultadoRodada`, `Pedido
 | Integrante                                       | Principais contribuições (commits, testes, partes do código)                                                                                                                                                                                                                                    |
 | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [Rafael Schadt](https://github.com/RafaelSchadt) | Criação e estruturação inicial do repositório do grupo; implementação do Lote (`RN-03`, etapa 3.1) em coautoria com Amanda: `Lote` e `LoteTest` (`72e0d74`, `0e7ecea`); implementação completa da Cotação nos mercados, propagação seletiva de `Error` e sanitização de logs de desqualificação (`RN-04`, `RN-11`, `SM-08`, `SM-09`, `SM-11`, etapa 3.2): `Cotador` e `CotacaoTest` (`7444122`, `06d5e08`, `b1d2fb4`); resolução de conflitos e integração final da `RN-07` (`Rateio`) na `develop`, além da consolidação e redação final das seções arquiteturais e defensivas do `RELATORIO.md`. |
-| [Othavio Bolzan](https://github.com/bolzanMGB)   | Clonagem do repositório template; Criação da readme; Refatoração Base — 2ª metade (etapa 1.5): migração de `double` para `BigDecimal` e remoção de números mágicos (`892c4b1`, `a1e7166`, `47436f4`, `3789782`, `71b1a81`); Encerramento da rodada e agregação de falhas de persistência (etapa 5.2, RN-10): `SistemaCompras`, `EncerramentoRodadaPersistenciaTest` (`e4c1833`, `e1828ef`). |
+| [Othavio Bolzan](https://github.com/bolzanMGB)   | Clonagem do repositório template; Criação da readme; Refatoração Base — 2ª metade (etapa 1.5): migração de `double` para `BigDecimal` e remoção de números mágicos (`892c4b1`, `a1e7166`, `47436f4`, `3789782`, `71b1a81`); Encerramento da rodada e agregação de falhas de persistência (etapa 5.2, RN-10): `SistemaCompras`, `EncerramentoRodadaPersistenciaTest` (`e4c1833`, `e1828ef`); Criação do diagrama refatorado. |
 | [Amanda Lima](https://github.com/mandicrz) | Dublês de repositório (etapa 1.2): `RepositorioEmMemoria`, `RepositorioQueFalha`, `PedidosDeTeste` e os testes `RepositorioEmMemoriaTest` e `RepositorioQueFalhaTest`; Lote RN-03 (etapa 3.1), em coautoria com Rafael: `Lote` e `LoteTest` (`72e0d74`, `0e7ecea`); Fracionamento pelo método do maior resto RN-07 (etapa 4.1): `Rateio` e `FracionamentoTest` (`1d45508`, `b101d78`, `f0bd2e5`, `7371e21`, `d28b5df`); RN-12 saída (etapa 4.3), em coautoria com Davi: testes vermelhos `ImutabilidadeDoResultadoTest` (`ce9f5bd`); RN-09: ordenação dos pedidos por comprador (`bb17933`) e saída da caracterização da ordem de inserção (`af4e0a3`); integração do PR #12 na `develop`: resolução de conflito (`acc709a`) e saída das caracterizações substituídas pelas RN 4, 5, 6, 8 e 9 (`0012ce9`); Refatoração da RN-12 (etapa 4.3), em coautoria com Davi: `Pedido` e `ResultadoRodada` (`bca8a85`, `d09cf59`, `bb4e120`). |
 | [Ludmila Nunes](https://github.com/ludmilaaysha) | Dublês de mercado (etapa 1.2): `MercadoFalso` e `MercadoHostil` e seus testes; Logging seguro (etapa 2.1, RN-11): `LogSeguro` e `LogSeguroTest` (`aa99915`, `57b1cfd`); Validação de lista RN-02 - 2ª metade (etapa 2.3): integração em `SistemaCompras.receberLista` (atomicidade, log `WARNING`, lista repetida, lock), `SistemaComprasReceberListaTest` e remoção de 3 caracterizações obsoletas (`266ddc4`, `0e3212f`, `3d49bfe`) |
-| [Yan Aguiar](https://github.com/Yanmatheus0812)  | Refatoração Base — 1ª metade (etapa 1.5): remoção de estado estático `contador`, encapsulamento de campos públicos em `SistemaCompras` e `ResultadoRodada` e decomposição de `fecharRodada()` com `Extract Method`; Validação de comprador RN-01 (etapa 2.2): `CompradorId` e `CompradorIdTest`; Validação de lista RN-02 — 1ª metade (etapa 2.3): `ListaCompras` e `ListaComprasTest` com cópia defensiva TOCTOU (`dbbfa27`, `345b879`, `76fa2c1`, `1d72908`, `a49c9ae`, `2cdbaa3`). |
+| [Yan Aguiar](https://github.com/Yanmatheus0812)  | Refatoração Base — 1ª metade (etapa 1.5): remoção de estado estático `contador`, encapsulamento de campos públicos em `SistemaCompras` e `ResultadoRodada` e decomposição de `fecharRodada()` com `Extract Method`; Validação de comprador RN-01 (etapa 2.2): `CompradorId` e `CompradorIdTest`; Validação de lista RN-02 — 1ª metade (etapa 2.3): `ListaCompras` e `ListaComprasTest` com cópia defensiva TOCTOU (`dbbfa27`, `345b879`, `76fa2c1`, `1d72908`, `a49c9ae`, `2cdbaa3`); Criação do diagrama refatorado.|
 | [Rodrigo Amaral](https://github.com/rodrigoFAmaral) | Testes de caracterização do legado (etapa 1.3): `SistemaComprasCaracterizacaoTest` e `PedidoRepositorioJdbcCaracterizacaoTest`; Repositório JDBC seguro e transacional (etapa 5.1, RN-11 SQL e RN-12): `PedidoRepositorioJdbc`, `PedidoRepositorioJdbcTest`, `ConexaoEspia` e limpeza de caracterizações obsoletas (`31faaec`, `6bf2339`); Encerramento da rodada e agregação de falhas de persistência (etapa 5.2, RN-10): `SistemaCompras`, `EncerramentoRodadaPersistenciaTest` (`e4c1833`, `e1828ef`). |
 | [Davi do Egito](https://github.com/daviegito) | Compra com fail-over e blindagem de mapas RN-08: testes vermelhos `CompraEFailOverTest` (`695f262`) e implementação com preservação de pendentes (`5459b1b`); cálculo HALF_EVEN linha a linha por SKU e frete e desempate por menor `nome()` RN-05/RN-06: testes `TotalEDesempateTest` (`56cb338`), implementação (`bcd55f0`) e refatoração (`4e4e963`); CI: workflow de build/teste (`.github/workflows/ci.yml`, `80626d4`, `6834876`); resultado e formato da rodada RN-09: testes de escala, formato e ordenação (`FormatoResultadoTest`, `111e278`, em coautoria com Amanda), refatoração para `Pedido`/`ResultadoRodada` imutáveis com totais derivados e coleções defensivas (`d960f0a`) e integração com a `develop` (`7ad3cec`, `8dc535c`). |
 
