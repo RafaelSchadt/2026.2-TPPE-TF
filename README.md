@@ -1,5 +1,7 @@
 # Universidade de Brasília – UnB <br>Faculdade de Ciências e Tecnologias em Engenharia – FCTE <br> Técnicas de Programação para Plataformas Emergentes – FGA0242 <br> Semestre 2026.2 <br> <br> <div align="center">Trabalho Final - Equipe Malcheirosos</div>
 
+## Link do vídeo do trabalho: [clique aqui](https://youtu.be/EATrJaMvKnI)
+
 ## 1. Resumo
 
 Este repositório contém o desenvolvimento do Trabalho Final da disciplina Técnicas de Programação para Plataformas Emergentes (FGA0242), ofertada pela Universidade de Brasília. O projeto tem como objetivo aplicar conceitos de desenvolvimento de software, testes automatizados, refatoração e boas práticas de programação. O relatório completo do projeto está disponível em: [Relatório](docs/Relatorio.md).
